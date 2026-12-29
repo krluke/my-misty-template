@@ -1,0 +1,11 @@
+{
+  "name": "compositor",
+  "displayName": "Compositor",
+  "description": "Compositor MetaView / Focus workspace template (WebDesk UI + real window management).",
+  "author": "",
+  "version": "0.1.0",
+  "requires": {
+    "api": 1,
+    "minVersion": "0.1.0"
+  }
+}

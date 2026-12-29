@@ -1,0 +1,373 @@
+// Window lifecycle, workspace assignment and Focus management.
+
+function compInvokeLaunch(spec) {
+  try {
+    const result = spec.launch();
+    if (result && typeof result.catch === "function") {
+      result.catch((err) => Misty.log("warn", `compositor launch failed: ${err}`));
+    }
+  } catch (err) {
+    Misty.log("warn", `compositor launch failed: ${err}`);
+  }
+}
+
+function compLaunchApp(appId, workspaceIndex) {
+  if (!COMP_APP_BY_ID[appId]) return false;
+  const wsIndex = Number.isInteger(workspaceIndex)
+    ? workspaceIndex
+    : compState.activeWorkspace;
+  if (wsIndex < 0 || wsIndex >= compState.workspaces.length) return false;
+  const ws = compState.workspaces[wsIndex];
+  if (ws.apps.length >= COMP_MAX_APPS) return false; // ignore extra input
+
+  const launcherIndex = COMP_APP_INDEX[appId];
+  if (typeof launcherIndex === "number") {
+    compState.selectedLauncher = launcherIndex;
+  }
+
+  const entry = {
+    uid: compState.nextUid,
+    app: appId,
+    windowId: null,
+    pending: true,
+  };
+  compState.nextUid += 1;
+  ws.apps.push(entry);
+
+  const token = compState.nextLaunchToken;
+  compState.nextLaunchToken += 1;
+  compState.pendingLaunches.push({
+    token,
+    entryUid: entry.uid,
+    workspace: wsIndex,
+    app: appId,
+    startedAt: Date.now(),
+  });
+
+  compNewMotion("app-add", COMP_DURATIONS.app, false);
+  compPublishState();
+
+  const spec = COMP_APP_BY_ID[appId];
+  compInvokeLaunch(spec);
+
+  Misty.sleep(5000).then(() => {
+    const pendingIndex = compState.pendingLaunches.findIndex((p) => p.token === token);
+    if (pendingIndex < 0) return;
+    compState.pendingLaunches.splice(pendingIndex, 1);
+    const found = compFindEntryByUid(entry.uid);
+    if (!found || !found.entry.pending) return;
+    compState.workspaces[found.wsIndex].apps.splice(found.index, 1);
+    compNewMotion("app-remove", COMP_DURATIONS.app, false);
+    compPublishState();
+    Misty.relayout();
+  });
+
+  return true;
+}
+
+function compGuessAppForWindow(appId, cmd, title) {
+  const text = `${appId || ""} ${cmd || ""} ${title || ""}`;
+  for (const spec of COMP_APP_SPECS) {
+    if (spec.match.test(text)) return spec.id;
+  }
+  return "others";
+}
+
+function compAttachPendingWindow(ev) {
+  const text = `${ev.appId || ""} ${ev.cmd || ""} ${ev.title || ""}`;
+  for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
+    const pending = compState.pendingLaunches[i];
+    const spec = COMP_APP_BY_ID[pending.app];
+    if (spec && spec.match.test(text)) {
+      const found = compFindEntryByUid(pending.entryUid);
+      if (!found || !found.entry.pending) {
+        compState.pendingLaunches.splice(i, 1);
+        return null;
+      }
+      const entry = found.entry;
+      entry.windowId = ev.id;
+      entry.pending = false;
+      compState.windowMap[ev.id] = {
+        workspace: found.wsIndex,
+        uid: entry.uid,
+      };
+      compState.pendingLaunches.splice(i, 1);
+      return { workspace: found.wsIndex, entry };
+    }
+  }
+  return null;
+}
+
+function compOnWindowOpened(ev) {
+  if (!ev || typeof ev.id !== "number") return;
+  if (compState.windowMap[ev.id]) return;
+
+  const attached = compAttachPendingWindow(ev);
+  let workspace = null;
+  if (attached) {
+    workspace = attached.workspace;
+  } else {
+    workspace = compNextFreeWorkspace(compState.activeWorkspace);
+    if (workspace === null) {
+      // Capacity is full (max 2 x 9); ignore extra windows by leaving them unmanaged.
+      return;
+    }
+    const entry = {
+      uid: compState.nextUid,
+      app: compGuessAppForWindow(ev.appId, ev.cmd, ev.title),
+      windowId: ev.id,
+      pending: false,
+    };
+    compState.nextUid += 1;
+    compState.workspaces[workspace].apps.push(entry);
+    compState.windowMap[ev.id] = { workspace, uid: entry.uid };
+    compNewMotion("app-add", COMP_DURATIONS.app, false);
+  }
+
+  let focusTarget = null;
+  if (compState.focusMode && workspace === compState.activeWorkspace) {
+    const last = compLastWindowEntry(compState.activeWorkspace);
+    focusTarget = last ? last.windowId : ev.id;
+    compState.focusedWindowId = focusTarget;
+  }
+  compPublishState();
+  Misty.relayout();
+  if (focusTarget !== null) {
+    Misty.focus(focusTarget);
+  }
+}
+
+function compOnWindowClosed(ev) {
+  if (!ev || typeof ev.id !== "number") return;
+  if (compState.closingWindows[ev.id]) {
+    delete compState.closingWindows[ev.id];
+    delete compState.windowMap[ev.id];
+    return;
+  }
+  const assignment = compState.windowMap[ev.id];
+  if (!assignment) return;
+  delete compState.windowMap[ev.id];
+  const ws = compState.workspaces[assignment.workspace];
+  if (ws) {
+    const index = ws.apps.findIndex((entry) => entry.uid === assignment.uid);
+    if (index >= 0) ws.apps.splice(index, 1);
+  }
+  if (compState.focusedWindowId === ev.id) {
+    compState.focusedWindowId = null;
+    if (compState.focusMode) {
+      const next = compLastWindowEntry(compState.activeWorkspace);
+      compState.focusedWindowId = next ? next.windowId : null;
+      if (next) Misty.focus(next.windowId);
+      else Misty.blur();
+    }
+  }
+  compNewMotion("app-remove", COMP_DURATIONS.app, false);
+  compPublishState();
+  Misty.relayout();
+}
+
+function compOnWindowFocused(ev) {
+  if (!ev || typeof ev.id !== "number") return;
+  if (compState.focusMode) {
+    const assignment = compState.windowMap[ev.id];
+    if (assignment && assignment.workspace === compState.activeWorkspace) {
+      compState.focusedWindowId = ev.id;
+    }
+  }
+}
+
+function compRemoveLastApp() {
+  const ws = compState.workspaces[compState.activeWorkspace];
+  if (!ws || ws.apps.length === 0) return false;
+  const oldCount = ws.apps.length;
+  const entryIndex = oldCount - 1;
+  const entry = ws.apps.pop();
+  if (entry.windowId != null) {
+    const wsIndex = compState.activeWorkspace;
+    const offset = wsIndex - compState.activeWorkspace;
+    let designRect;
+    let screenClip = false;
+    if (compState.focusMode && wsIndex === compState.activeWorkspace) {
+      designRect = COMP_GEO.focusRect(entryIndex, oldCount);
+      screenClip = true;
+    } else {
+      const slot = COMP_GEO.slotForOffset(offset);
+      designRect = COMP_GEO.tileRect(slot, entryIndex, oldCount);
+      screenClip = compState.fullClipMotion;
+    }
+    compState.closingWindows[entry.windowId] = {
+      designRect,
+      screenClip,
+    };
+  }
+  const pendingIndex = compState.pendingLaunches.findIndex(
+    (p) => p.entryUid === entry.uid,
+  );
+  if (pendingIndex >= 0) compState.pendingLaunches.splice(pendingIndex, 1);
+
+  if (compState.focusMode && compState.focusedWindowId === entry.windowId) {
+    const next = compLastWindowEntry(compState.activeWorkspace);
+    compState.focusedWindowId = next ? next.windowId : null;
+    if (next) {
+      Misty.focus(next.windowId);
+    } else {
+      Misty.blur();
+    }
+  }
+  if (entry.windowId != null) {
+    try {
+      const result = Misty.close(entry.windowId);
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch (err) {
+      Misty.log("warn", `compositor close failed: ${err}`);
+    }
+  }
+  compNewMotion("app-remove", COMP_DURATIONS.app, false);
+  compPublishState();
+  Misty.relayout();
+  return true;
+}
+
+function compFocusWindow(direction) {
+  if (!compState.focusMode) return false;
+  const ws = compState.workspaces[compState.activeWorkspace];
+  const ids = ws.apps
+    .filter((entry) => entry.windowId != null)
+    .map((entry) => entry.windowId);
+  if (ids.length <= 1) return true;
+  let currentIndex = ids.indexOf(compState.focusedWindowId);
+  if (currentIndex < 0) currentIndex = ids.length - 1;
+  const count = ids.length;
+  const visualPosition = count - 1 - currentIndex; // left -> right is reversed order
+  const nextPosition = Math.max(0, Math.min(count - 1, visualPosition + direction));
+  const nextIndex = count - 1 - nextPosition;
+  if (nextIndex !== currentIndex) {
+    compState.focusedWindowId = ids[nextIndex];
+    Misty.focus(compState.focusedWindowId);
+  }
+  return true;
+}
+
+function compFocusActiveWindow() {
+  if (!compState.focusMode) {
+    Misty.blur();
+    return;
+  }
+  const last = compLastWindowEntry(compState.activeWorkspace);
+  compState.focusedWindowId = last ? last.windowId : null;
+  if (last) Misty.focus(last.windowId);
+  else Misty.blur();
+}
+
+function compEnterFocus() {
+  if (compState.focusMode) return;
+  compState.focusMode = true;
+  const last = compLastWindowEntry(compState.activeWorkspace);
+  compState.focusedWindowId = last ? last.windowId : null;
+  compNewMotion("focus-enter", COMP_DURATIONS.focus, false);
+  compScheduleSettle(COMP_DURATIONS.focus, { fullClip: true });
+  compPublishState();
+  Misty.relayout();
+  if (last) Misty.focus(last.windowId);
+  else Misty.blur();
+}
+
+function compExitFocus() {
+  if (!compState.focusMode) return;
+  compState.focusMode = false;
+  compState.focusedWindowId = null;
+  compNewMotion("focus-exit", COMP_DURATIONS.focus, false);
+  compScheduleSettle(COMP_DURATIONS.focus, { fullClip: true });
+  compPublishState();
+  Misty.relayout();
+  Misty.blur();
+}
+
+function compSwitchWorkspace(nextIndex, instant) {
+  if (
+    !Number.isInteger(nextIndex) ||
+    nextIndex < 0 ||
+    nextIndex >= COMP_MAX_WORKSPACES ||
+    nextIndex === compState.activeWorkspace
+  ) {
+    return false;
+  }
+  const previous = compState.activeWorkspace;
+  if (compState.focusMode) {
+    compState.activeWorkspace = nextIndex;
+    compState.mappedOffscreen.clear();
+    compState.workspaceSettling = false;
+    compState.fullClipMotion = false;
+    const last = compLastWindowEntry(nextIndex);
+    compState.focusedWindowId = last ? last.windowId : null;
+    compNewMotion("focus-switch", 0, true);
+    compPublishState();
+    Misty.relayout();
+    if (last) Misty.focus(last.windowId);
+    else Misty.blur();
+    return true;
+  }
+
+  const oldVisible = compVisibleWorkspaces(previous);
+  const newVisible = compVisibleWorkspaces(nextIndex);
+  for (const wsIndex of oldVisible) {
+    if (!newVisible.includes(wsIndex)) {
+      compState.mappedOffscreen.add(wsIndex);
+    }
+  }
+  for (const wsIndex of newVisible) {
+    compState.mappedOffscreen.delete(wsIndex);
+  }
+  compState.activeWorkspace = nextIndex;
+  compNewMotion("workspace", COMP_DURATIONS.workspace, false);
+  compScheduleSettle(COMP_DURATIONS.workspace, {
+    fullClip: true,
+    workspaceSettle: true,
+  });
+  compPublishState();
+  Misty.relayout();
+  return true;
+}
+
+function compAdoptExistingWindows() {
+  const wins = Misty.windows() || [];
+  for (const win of wins) {
+    if (compState.windowMap[win.id]) continue;
+    const workspace = compNextFreeWorkspace(compState.activeWorkspace);
+    if (workspace === null) continue;
+    const entry = {
+      uid: compState.nextUid,
+      app: compGuessAppForWindow(win.appId, win.cmd, win.title),
+      windowId: win.id,
+      pending: false,
+    };
+    compState.nextUid += 1;
+    compState.workspaces[workspace].apps.push(entry);
+    compState.windowMap[win.id] = { workspace, uid: entry.uid };
+  }
+}
+
+function compOnTemplateEvent(ev) {
+  if (!ev || ev.name !== "ui.action") return;
+  const payload = ev.payload || {};
+  const action = payload.action;
+  if (action === "select") {
+    const index = Number(payload.index);
+    if (Number.isInteger(index) && index >= 0 && index < COMP_APP_SPECS.length) {
+      compState.selectedLauncher = index;
+      compPublishState();
+    }
+  } else if (action === "add") {
+    compLaunchApp(payload.app, compState.activeWorkspace);
+  } else if (action === "remove") {
+    compRemoveLastApp();
+  } else if (action === "toggle-focus") {
+    if (compState.focusMode) compExitFocus();
+    else compEnterFocus();
+  } else if (action === "workspace") {
+    const index = Number(payload.workspace);
+    if (Number.isInteger(index)) compSwitchWorkspace(index - 1);
+  } else if (action === "focus-move") {
+    compFocusWindow(Number(payload.direction) < 0 ? -1 : 1);
+  }
+}

@@ -1,0 +1,806 @@
+@font-face {
+  font-family: "Archivo";
+  src: url("assets/fonts/archivo-latin-var.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+
+/* Static Black cut used for the Sound / Battery status meters. */
+@font-face {
+  font-family: "Archivo Black";
+  src: url("assets/fonts/archivo-black-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+
+:root {
+  --ink: #000000;
+  --paper: #ffffff;
+  --scale: 1;
+  /* Selected app title slides this far right, in 1920 × 1080 design pixels. */
+  --selection-shift: 40px;
+  --selection-duration: 280ms;
+  --selection-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --workspace-duration: 420ms;
+  --workspace-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  /* MetaView middle-slot workspace geometry (16:9 panel on the right). */
+  --meta-workspace-left: 1145px;
+  --meta-workspace-top: 213px;
+  --meta-workspace-width: 757px;
+  --meta-workspace-height: 426px;
+  /* Left vertical rule and the top-right status bar share this width. */
+  --rail-width: 24px;
+  --app-add-duration: 380ms;
+  --app-add-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  /* App tiles have no background for now; only the lowercase labels show. */
+  --tile-color: transparent;
+  --tile-name-color: #ffffff;
+  --tile-gap: 20px;
+  --tile-split-gap: 6px;
+  --tile-name-size: 56px;
+  --tile-name-inset-x: 24px;
+  --tile-name-inset-y: 16px;
+  /* Focus view (Alt+O): large placeholder screens for the active workspace. */
+  --focus-duration: 380ms;
+  --focus-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --focus-screen-color: #171717;
+  --focus-name-size: 25.24px; /* local px; ~64px after the 2.536× zoom */
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/*
+ * Fixed 1920 × 1080 (16:9) design canvas.
+ * app.js supplies --scale so the whole composition fits any viewport without reflowing.
+ */
+.compositor {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  transform: translate(-50%, -50%) scale(var(--scale));
+  transform-origin: center center;
+  font-synthesis: none;
+}
+
+.clock,
+.dock {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  transition: opacity 220ms ease;
+}
+
+.clock p,
+.dock__key,
+.dock__title {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 900;
+  font-stretch: 100%;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* ── Top-left clock ─────────────────────────────────────────────── */
+
+.clock .clock__time {
+  left: 14.5px;
+  top: 10px;
+  font-size: 82px;
+  font-weight: 897;
+}
+
+/* "2026" reads bottom-to-top, just left of the day and date. */
+.clock__year {
+  left: 43.5px;
+  top: 154.5px;
+  font-size: 47px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center center;
+}
+
+.clock__day {
+  left: 70.25px;
+  top: 84px;
+  font-size: 35px;
+}
+
+.clock .clock__date {
+  left: 69.5px;
+  top: 121.5px;
+  font-size: 50px;
+  font-weight: 890;
+}
+
+/* ── Vertical rule ──────────────────────────────────────────────── */
+
+.rail {
+  position: absolute;
+  left: 28px;
+  top: 226px;
+  width: var(--rail-width);
+  height: 830px;
+  background: var(--ink);
+  transition: opacity 220ms ease;
+}
+
+/* ── Workspaces ─────────────────────────────────────────────────── */
+
+/*
+ * Workspaces live on the right as 16:9 black panels in a vertical stack.
+ * The active workspace occupies the middle (main) slot. The workspace directly
+ * above peeks in clipped at the top edge, the one directly below sits in the
+ * bottom slot, and anything further away waits off-canvas.
+ */
+.workspaces {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.workspace {
+  position: absolute;
+  left: var(--meta-workspace-left);
+  top: var(--meta-workspace-top);
+  width: var(--meta-workspace-width);
+  height: var(--meta-workspace-height);
+  background: var(--ink);
+  transform: translate(0, 0);
+  transform-origin: 0 0;
+  transition:
+    transform var(--workspace-duration) var(--workspace-ease),
+    opacity 220ms ease;
+  will-change: transform;
+}
+
+.workspace[data-slot="top"] {
+  transform: translate(-2px, -434px);
+}
+
+.workspace[data-slot="middle"] {
+  transform: translate(0, 0);
+}
+
+.workspace[data-slot="bottom"] {
+  transform: translate(0, 434px);
+}
+
+/* Further neighbours wait completely outside the 1080px-tall canvas. */
+.workspace[data-slot="above"] {
+  transform: translate(0, -868px);
+}
+
+.workspace[data-slot="below"] {
+  transform: translate(0, 868px);
+}
+
+/* Creation-order number, shown in white at the far right of each workspace. */
+.workspace__number {
+  position: absolute;
+  top: 26.34px;
+  right: 16px;
+  margin: 0;
+  padding: 0;
+  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--tile-name-size);
+  font-weight: 900;
+  font-stretch: 100%;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ffffff;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--focus-duration) var(--focus-ease);
+}
+
+/*
+ * App layout area: a 16:9 rectangle inset evenly from the left and right edges
+ * and vertically centred, so a single app tile fills a 16:9 panel.
+ * With 2 apps the area splits into left / right halves. A workspace holds at
+ * most 2 apps; further additions are ignored.
+ */
+.workspace__layout {
+  position: absolute;
+  left: var(--tile-gap);
+  right: var(--tile-gap);
+  top: 50%;
+  aspect-ratio: 16 / 9;
+  transform: translateY(-50%);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--focus-duration) var(--focus-ease);
+}
+
+.workspace__tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--tile-color);
+  color: var(--tile-name-color);
+  transform: translateX(0);
+  transition:
+    left var(--app-add-duration) var(--app-add-ease),
+    top var(--app-add-duration) var(--app-add-ease),
+    width var(--app-add-duration) var(--app-add-ease),
+    height var(--app-add-duration) var(--app-add-ease),
+    transform var(--app-add-duration) var(--app-add-ease);
+  will-change: left, top, width, height, transform;
+}
+
+/* New tiles wait just outside the layout's left edge before sliding in. */
+.workspace__tile.is-entering {
+  transform: translateX(-100%);
+}
+
+/* 2 apps: first app takes the right half. */
+.workspace__layout[data-count="2"] .workspace__tile:nth-child(1) {
+  left: calc(50% + var(--tile-split-gap) / 2);
+  top: 0;
+  width: calc(50% - var(--tile-split-gap) / 2);
+  height: 100%;
+}
+
+/* 2 apps: second app takes the left half. */
+.workspace__layout[data-count="2"] .workspace__tile:nth-child(2) {
+  left: 0;
+  top: 0;
+  width: calc(50% - var(--tile-split-gap) / 2);
+  height: 100%;
+}
+
+.workspace__name {
+  position: absolute;
+  left: var(--tile-name-inset-x);
+  top: var(--tile-name-inset-y);
+  margin: 0;
+  padding: 0;
+  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--tile-name-size);
+  font-weight: 900;
+  font-stretch: 100%;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tile-name-color);
+}
+
+/* ── System status (top-right, MetaView on workspace 1) ─────────── */
+
+/*
+ * "Sound" and "Battery" are rotated 90° clockwise. Each meter is hollow
+ * (white fill with an inside black outline) at 0% and fills solid black from
+ * the top downward as its value rises. The outline is masked to the glyph
+ * shape so the hollow and solid forms have exactly the same outer size.
+ * The black bar matches the left rail's width and its right edge lines up
+ * with the right edge of the active workspace panel. Its 8px gap above the
+ * panel matches the uniform gap between all workspace panels.
+ *
+ * The whole strip belongs to workspace 1: it uses the same slot transforms
+ * and the same duration/easing as the workspace panels, so switching 1 ↔ 2
+ * slides it up off-stage and back down from the top in lockstep with
+ * workspace 1 instead of fading it. It only fades for the focus view.
+ */
+.system-status {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 1;
+  pointer-events: none;
+  transform: translate(0, 0);
+  transition:
+    transform var(--workspace-duration) var(--workspace-ease),
+    opacity 220ms ease;
+  will-change: transform;
+}
+
+.system-status[data-slot="top"] {
+  transform: translate(-2px, -434px);
+}
+
+.system-status[data-slot="middle"] {
+  transform: translate(0, 0);
+}
+
+.system-status[data-slot="bottom"] {
+  transform: translate(0, 434px);
+}
+
+.system-status[data-slot="above"] {
+  transform: translate(0, -868px);
+}
+
+.system-status[data-slot="below"] {
+  transform: translate(0, 868px);
+}
+
+.compositor.is-focus-mode .system-status {
+  opacity: 0;
+}
+
+.system-meter {
+  position: absolute;
+  pointer-events: none;
+}
+
+.system-meter--sound {
+  /* Right edge of workspace minus 133px keeps the text group beside the bar. */
+  left: calc(var(--meta-workspace-left) + var(--meta-workspace-width) - 133px);
+  top: -4px;
+  width: 60px;
+  height: 180px;
+}
+
+.system-meter--battery {
+  left: calc(var(--meta-workspace-left) + var(--meta-workspace-width) - 83px);
+  top: -4px;
+  width: 60px;
+  height: 214px;
+}
+
+.system-meter__hollow,
+.system-meter__solid {
+  position: absolute;
+  inset: 0;
+}
+
+.system-meter__hollow svg,
+.system-meter__solid svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.system-meter__glyphs {
+  font-family: "Archivo Black", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 400;
+  font-stretch: normal;
+}
+
+.system-meter--sound .system-meter__glyphs {
+  font-size: 46px;
+}
+
+.system-meter--battery .system-meter__glyphs {
+  font-size: 50px;
+}
+
+.system-meter__hollow .system-meter__glyphs {
+  fill: #ffffff;
+}
+
+/* Masked to the glyph shape, so only the inner half of the stroke remains. */
+.system-meter__hollow .system-meter__stroke {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 6px;
+}
+
+.system-meter__solid .system-meter__glyphs {
+  fill: #000000;
+}
+
+.system-status__bar {
+  position: absolute;
+  left: calc(
+    var(--meta-workspace-left) + var(--meta-workspace-width) - var(--rail-width)
+  );
+  top: 7px;
+  width: var(--rail-width);
+  height: 198px;
+  background: #000000;
+}
+
+/* ── Bottom rule for workspace 9 ────────────────────────────────── */
+
+/*
+ * Mirrors the top-right status bar: a 24px rule aligned with the right edge
+ * of the workspace column. It sits 8px below workspace 9, matching the
+ * uniform gap between all workspace panels. It belongs to
+ * workspace 9, the last workspace, so there is no panel below it; the rule
+ * simply extends down until its bottom gap matches the left rail's 24px
+ * bottom margin. It uses the same slot transforms as the workspace panels,
+ * so it slides with workspace 9 in and out of view.
+ */
+.end-line {
+  position: absolute;
+  left: calc(
+    var(--meta-workspace-left) + var(--meta-workspace-width) - var(--rail-width)
+  );
+  top: calc(var(--meta-workspace-top) + var(--meta-workspace-height) + 8px);
+  bottom: 24px;
+  width: var(--rail-width);
+  z-index: 6;
+  background: #000000;
+  pointer-events: none;
+  opacity: 1;
+  transform: translate(0, 868px);
+  transition:
+    transform var(--workspace-duration) var(--workspace-ease),
+    opacity 220ms ease;
+  will-change: transform;
+}
+
+.end-line[data-slot="top"] {
+  transform: translate(-2px, -434px);
+}
+
+.end-line[data-slot="middle"] {
+  transform: translate(0, 0);
+}
+
+.end-line[data-slot="bottom"] {
+  transform: translate(0, 434px);
+}
+
+.end-line[data-slot="above"] {
+  transform: translate(0, -868px);
+}
+
+.end-line[data-slot="below"] {
+  transform: translate(0, 868px);
+}
+
+.compositor.is-focus-mode .end-line {
+  opacity: 0;
+}
+
+/* ── Focus view (Alt+O) ─────────────────────────────────────────── */
+
+/*
+ * The active workspace itself zooms from its MetaView slot to fill the whole
+ * canvas. Its MetaView labels and number cross-fade out while a placeholder
+ * detail layer (dark app screens + lowercase names) fades in. On the way back
+ * the placeholder screens fade out and the MetaView labels fade in again, so
+ * the black workspace background stays continuous throughout.
+ * Local coordinates below are inside the 757×426 workspace; at the 2.536×
+ * zoom they become 28px / 16px insets, a 12px gap and 64px label text.
+ */
+.compositor.is-focus-mode .workspace.is-focused {
+  transform: translate(-1145px, -213px) scale(2.5363276, 2.5352113);
+}
+
+.workspace.is-focused {
+  z-index: 20;
+  transition-duration: var(--focus-duration);
+  transition-timing-function: var(--focus-ease);
+}
+
+.compositor.is-focus-mode .workspace:not(.is-focused) {
+  opacity: 0;
+}
+
+.compositor.is-focus-mode .clock,
+.compositor.is-focus-mode .rail,
+.compositor.is-focus-mode .dock {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.compositor.is-focus-mode .workspace.is-focused .workspace__layout {
+  opacity: 0;
+}
+
+/* The numeric label disappears at once when focusing (no brief flash); it
+   fades back in with the MetaView labels when returning. */
+.compositor.is-focus-mode .workspace.is-focused .workspace__number {
+  opacity: 0;
+  transition: none;
+}
+
+/* Focus-mode workspace rail: one dot per workspace on the far right edge. */
+.workspace-indicator {
+  position: absolute;
+  top: 8px;
+  right: 4.5px;
+  width: 18px;
+  height: 1064px;
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.compositor.is-focus-mode .workspace-indicator {
+  opacity: 1;
+}
+
+.workspace-indicator__line {
+  position: absolute;
+  left: 50%;
+  width: 5px;
+  transform: translateX(-50%);
+  background: #ffffff;
+}
+
+.workspace-indicator__line--top {
+  top: 0;
+  height: 92px;
+}
+
+.workspace-indicator__line--bottom {
+  top: 281px;
+  bottom: 0;
+}
+
+.workspace-indicator__dots {
+  position: absolute;
+  top: 95px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workspace-indicator__dot {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 180ms ease;
+}
+
+.workspace-indicator__dot.is-active {
+  background: #ffffff;
+}
+
+.focus-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--focus-duration) var(--focus-ease);
+}
+
+.compositor.is-focus-mode .workspace.is-focused .focus-layer {
+  opacity: 1;
+}
+
+/* Absolute layout lets app screens shrink / expand smoothly inside focus. */
+.focus-layer .app-screen {
+  position: absolute;
+  left: 11.04px;
+  top: 6.31px;
+  width: 734.92px;
+  height: 413.38px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--focus-screen-color);
+  color: #ffffff;
+  transform: translateX(0);
+  transition:
+    left var(--app-add-duration) var(--app-add-ease),
+    top var(--app-add-duration) var(--app-add-ease),
+    width var(--app-add-duration) var(--app-add-ease),
+    height var(--app-add-duration) var(--app-add-ease),
+    transform var(--app-add-duration) var(--app-add-ease);
+  will-change: left, top, width, height, transform;
+}
+
+.focus-layer .app-screen.is-entering {
+  transform: translateX(-100%);
+}
+
+/* Keep the MetaView order: first app on the right, second app on the left. */
+.focus-layer[data-count="2"] .app-screen:nth-child(1) {
+  left: 380.87px;
+  top: 6.31px;
+  width: 365.1px;
+  height: 413.38px;
+}
+
+.focus-layer[data-count="2"] .app-screen:nth-child(2) {
+  left: 11.04px;
+  top: 6.31px;
+  width: 365.1px;
+  height: 413.38px;
+}
+
+/*
+ * Moving between workspaces while staying full-screen is a Focus → Focus
+ * switch, not a MetaView transition. Disable workspace transitions for this
+ * commit, hide the MetaView labels/number completely, and show the detail
+ * layer immediately so the large MetaView text can never flash.
+ */
+.compositor.is-focus-switching .workspace,
+.compositor.is-focus-switching .system-status,
+.compositor.is-focus-switching .end-line {
+  transition: none !important;
+}
+
+.compositor.is-focus-switching .workspace__layout,
+.compositor.is-focus-switching .workspace__number {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+.compositor.is-focus-switching .focus-layer {
+  opacity: 1 !important;
+  transition: none !important;
+}
+
+.app-screen__name {
+  position: absolute;
+  left: 12.62px;
+  top: 11.04px;
+  margin: 0;
+  padding: 0;
+  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--focus-name-size);
+  font-weight: 900;
+  font-stretch: 100%;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+/* ── Launcher list ──────────────────────────────────────────────── */
+
+.dock__list {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dock__item {
+  position: absolute;
+  inset: 0;
+}
+
+.dock__key {
+  font-size: 30px;
+}
+
+.dock__title {
+  font-size: 90px;
+  transform: translateX(0);
+  transition: transform var(--selection-duration) var(--selection-ease);
+  will-change: transform;
+}
+
+.dock__item.is-selected .dock__title {
+  transform: translateX(var(--selection-shift));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__title,
+  .workspace,
+  .workspace__layout,
+  .workspace__number,
+  .workspace__tile,
+  .focus-layer,
+  .focus-layer .app-screen,
+  .workspace-indicator,
+  .workspace-indicator__dot,
+  .system-status,
+  .end-line,
+  .clock,
+  .rail,
+  .dock {
+    transition: none;
+  }
+}
+
+/* Four launcher rows. The key label keeps its own right-aligned x position
+   (based on its width); the title keeps its optical left position. */
+.dock__item[data-app="terminal"] .dock__key {
+  left: 156.25px;
+  top: 222.5px;
+}
+
+.dock__item[data-app="terminal"] .dock__title {
+  left: 368px;
+  top: 213.5px;
+}
+
+.dock__item[data-app="firefox"] .dock__key {
+  left: 227.25px;
+  top: 305.5px;
+}
+
+.dock__item[data-app="firefox"] .dock__title {
+  left: 363px;
+  top: 299px;
+}
+
+.dock__item[data-app="yazi"] .dock__key {
+  left: 222.25px;
+  top: 390.5px;
+}
+
+.dock__item[data-app="yazi"] .dock__title {
+  left: 369px;
+  top: 384px;
+}
+
+.dock__item[data-app="others"] .dock__key {
+  left: 215.25px;
+  top: 471.5px;
+}
+
+.dock__item[data-app="others"] .dock__title {
+  left: 366px;
+  top: 466px;
+}
+
+
+/* ── WebDesk dual-surface presentation ─────────────────────────────── */
+html[data-surface="desk"] .workspace__number,
+html[data-surface="desk"] .workspace-indicator {
+  display: none;
+}
+
+html[data-surface="chrome"],
+html[data-surface="chrome"] body {
+  background: transparent;
+}
+
+html[data-surface="chrome"] .compositor {
+  background: transparent;
+}
+
+html[data-surface="chrome"] .clock,
+html[data-surface="chrome"] .rail,
+html[data-surface="chrome"] .dock,
+html[data-surface="chrome"] .system-status,
+html[data-surface="chrome"] .end-line,
+html[data-surface="chrome"] .workspace__layout,
+html[data-surface="chrome"] .focus-layer {
+  display: none;
+}
+
+html[data-surface="chrome"] .workspace {
+  background: transparent;
+}
+
+html[data-surface="chrome"] .workspace-indicator {
+  opacity: 0;
+}
+
+html[data-surface="chrome"] .compositor.is-focus-mode .workspace-indicator {
+  opacity: 1;
+}
+
+.compositor.is-initializing,
+.compositor.is-initializing * {
+  transition: none !important;
+}

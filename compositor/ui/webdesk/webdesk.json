@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "sound_volume",
+      "kind": "command",
+      "format": "text",
+      "command": ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+      "intervalMs": 1000,
+      "timeoutMs": 1000
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "desk",
+      "page": "index.html?surface=desk",
+      "engine": "webkit",
+      "layer": "background",
+      "anchor": ["top", "bottom", "left", "right"],
+      "width": 0,
+      "height": 0,
+      "keyboard": "none",
+      "visible": true,
+      "capabilities": ["template", "stats", "providers"]
+    },
+    {
+      "id": "chrome",
+      "page": "index.html?surface=chrome",
+      "engine": "webkit",
+      "layer": "overlay",
+      "anchor": ["top", "bottom", "left", "right"],
+      "width": 0,
+      "height": 0,
+      "keyboard": "none",
+      "visible": true,
+      "transparent": true,
+      "input": "none",
+      "capabilities": []
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Compositor</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="compositor" id="compositor" aria-label="Compositor workspace launcher">
+      <header class="clock" aria-label="Current date and time">
+        <p class="clock__time">16:23</p>
+        <p class="clock__year">2026</p>
+        <p class="clock__day">MONDAY</p>
+        <p class="clock__date">11/23</p>
+      </header>
+
+      <span class="rail" aria-hidden="true"></span>
+
+      <section class="workspaces" aria-label="Workspaces"></section>
+
+      <nav class="dock" aria-label="Workspace launcher">
+        <ul class="dock__list">
+          <li class="dock__item is-selected" data-app="terminal" aria-current="true">
+            <span class="dock__key">Super+Enter</span>
+            <span class="dock__title">TERMINAL</span>
+          </li>
+          <li class="dock__item" data-app="firefox">
+            <span class="dock__key">Super+F</span>
+            <span class="dock__title">FIREFOX</span>
+          </li>
+          <li class="dock__item" data-app="yazi">
+            <span class="dock__key">Super+E</span>
+            <span class="dock__title">YAZI</span>
+          </li>
+          <li class="dock__item" data-app="others">
+            <span class="dock__key">Super+D</span>
+            <span class="dock__title">OTHERS</span>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Top-right system status: shown only in MetaView on workspace 1. -->
+      <aside class="system-status" id="system-status" aria-label="System status">
+        <div class="system-meter system-meter--sound" data-meter="sound">
+          <div class="system-meter__hollow">
+            <svg viewBox="0 0 60 180" aria-hidden="true">
+              <defs>
+                <mask id="meter-sound-shape" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="180">
+                  <text class="system-meter__glyphs" transform="translate(14 8) rotate(90)">Sound</text>
+                </mask>
+              </defs>
+              <text class="system-meter__glyphs" transform="translate(14 8) rotate(90)">Sound</text>
+              <g mask="url(#meter-sound-shape)">
+                <text class="system-meter__glyphs system-meter__stroke" transform="translate(14 8) rotate(90)">Sound</text>
+              </g>
+            </svg>
+          </div>
+          <div class="system-meter__solid" aria-hidden="true">
+            <svg viewBox="0 0 60 180">
+              <text class="system-meter__glyphs" transform="translate(14 8) rotate(90)">Sound</text>
+            </svg>
+          </div>
+        </div>
+        <div class="system-meter system-meter--battery" data-meter="battery">
+          <div class="system-meter__hollow">
+            <svg viewBox="0 0 60 214" aria-hidden="true">
+              <defs>
+                <mask id="meter-battery-shape" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="214">
+                  <text class="system-meter__glyphs" transform="translate(18 7) rotate(90)">Battery</text>
+                </mask>
+              </defs>
+              <text class="system-meter__glyphs" transform="translate(18 7) rotate(90)">Battery</text>
+              <g mask="url(#meter-battery-shape)">
+                <text class="system-meter__glyphs system-meter__stroke" transform="translate(18 7) rotate(90)">Battery</text>
+              </g>
+            </svg>
+          </div>
+          <div class="system-meter__solid" aria-hidden="true">
+            <svg viewBox="0 0 60 214">
+              <text class="system-meter__glyphs" transform="translate(18 7) rotate(90)">Battery</text>
+            </svg>
+          </div>
+        </div>
+        <span class="system-status__bar" aria-hidden="true"></span>
+      </aside>
+
+      <!-- Bottom rule attached below workspace 9 (the last workspace). -->
+      <span class="end-line" id="end-line" data-slot="below" aria-hidden="true"></span>
+
+      <!-- Focus-mode workspace indicator (one dot per workspace). -->
+      <div class="workspace-indicator" id="workspace-indicator" aria-hidden="true"></div>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

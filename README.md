@@ -2,6 +2,83 @@
 
 `compositor.png` の初期画面を、HTML / CSS / JavaScript で再現したものです。
 
+## Misty Template (`compositor/`)
+
+このリポジトリの `compositor/` は Misty Compositor 用の WebDesk Template です。
+ルート直下の HTML/CSS/JS はブラウザ確認用のデザインプロトタイプとして残しています。
+
+### 必要バージョン
+
+- Misty Compositor: `feat/compositor-template-extensions` 以降の拡張
+  (`clip` / `interactive` / `park` / `from` / `resize:"defer"` / cubic-bezier / close hook)
+- misty-webdesk: `54ae2a1` 以降の host
+  (`transparent` / `input:"none"` / 軽量 `template.state` / `surface.setKeyboard` 等)
+
+### 起動
+
+```sh
+MISTY_TEMPLATE_DIR=$PWD misty-compositor --template compositor
+# 別ターミナル等 (Nix devShell など) で
+webdesk-host
+```
+
+### 構成
+
+| ファイル | 内容 |
+| --- | --- |
+| `compositor/config.js` | Template エントリ。状態・入力・実ウィンドウ配置の初期化 |
+| `compositor/lib/constants.js` | アプリ定義・イベントキーコード・時間定数 |
+| `compositor/lib/state.js` | 9 ワークスペース・ランチャー・フォーカス状態 |
+| `compositor/lib/geometry.js` | 1920×1080 デザイン座標から出力座標への変換 |
+| `compositor/lib/layout.js` | `__misty_on_layout`（MetaView / Focus 配置） |
+| `compositor/lib/transitions.js` | `__misty_on_transition`（スライド・ズーム・close） |
+| `compositor/lib/input.js` | `__misty_on_input`（キーボード操作） |
+| `compositor/lib/windows.js` | アプリ起動・ウィンドウ割当・ワークスペース切替 |
+| `compositor/ui/webdesk/webdesk.json` | WebDesk manifest（`desk` 背景 + `chrome` 透明オーバーレイ） |
+| `compositor/ui/webdesk/index.html` / `style.css` / `app.js` | Template state を描画する WebDesk UI |
+| `compositor/ui/webdesk/sdk.js` | misty-webdesk SDK のコピー |
+
+### アプリ起動
+
+`compositor/lib/constants.js` の `COMP_APP_SPECS` を編集します。
+
+| アプリ | 起動 |
+| --- | --- |
+| Terminal | `foot` |
+| Firefox | `Misty.apps.launch("firefox")` |
+| Yazi | `yazi` を直接起動 |
+| Others | `fuzzel`（環境に合わせて変更） |
+
+1 ワークスペース最大 2 アプリです。上限を超える追加入力は無視されます。
+
+### 操作
+
+- `↑/↓` / `J/K`: ランチャー選択
+- `Enter`: 選択アプリをアクティブワークスペースへ追加
+- `Alt+Enter/F/E/D`: アプリを追加
+- `Alt+Q`: 最後に追加したアプリを削除
+- `Alt+↑/↓` / `Alt+K/J`: ワークスペース移動
+- `Alt+1..9`: 番号指定でワークスペース移動
+- `Alt+O`: MetaView ⇔ Focus
+- Focus 内初期フォーカス: 最後に追加したアプリ
+- Focus 内フォーカス移動: `Super+Left/Right` または `Super+H/L`
+- Focus 内の通常キーはアプリへそのまま渡されます
+- `Ctrl+Alt+Esc` / `Super+Esc`: Compositor の終了ショートカット
+
+### ステータス表示
+
+- Battery: Template が `Misty.stats.battery()` を 5 秒ごとに取得して WebDesk UI に配信
+- Sound: WebDesk manifest の command provider `sound_volume` (`wpctl get-volume`) を UI が読み取り
+- 取得できない場合はデモ値 (Sound 30% / Battery 90%) を表示します
+
+### 検証
+
+```sh
+MISTY_TEMPLATE_DIR=$PWD misty-compositor --check-template compositor
+webdesk-host --check-manifest compositor/ui/webdesk/webdesk.json
+node --check compositor/config.js compositor/lib/*.js compositor/ui/webdesk/app.js
+```
+
 ## プレビュー
 
 `index.html` をブラウザで直接開くか、ローカルサーバーを立てて確認してください。
