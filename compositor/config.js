@@ -58,6 +58,7 @@ Misty.on("template-event", compOnTemplateEvent);
 compAdoptExistingWindows();
 compNewMotion("init", 0, true);
 compPublishState();
+compLoadInstalledApps();
 Misty.relayout();
 Misty.blur();
 compUpdateBattery();

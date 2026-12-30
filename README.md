@@ -47,7 +47,7 @@ webdesk-host
 | Terminal | `foot` |
 | Firefox | `Misty.apps.launch("firefox")` |
 | Yazi | `foot --app-id=yazi yazi` で端末内起動 |
-| Others | `MISTY_LAUNCHER`（未設定時は `fuzzel`）のピッカー。選択したアプリをアクティブ WS に追加 |
+| Others | `Super+D` で展開するインストール済みアプリ一覧。上下でスクロール選択し `Enter` でアクティブ WS に追加 |
 
 1 ワークスペース最大 2 アプリです。上限を超える追加入力は無視されます。
 

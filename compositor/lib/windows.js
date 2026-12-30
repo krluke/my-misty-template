@@ -11,8 +11,82 @@ function compInvokeLaunch(spec) {
   }
 }
 
+function compExecutableName(exec) {
+  const text = String(exec || "").trim();
+  if (!text) return "";
+  const match = /^(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(text);
+  const raw = match ? match[1] || match[2] || match[3] || "" : "";
+  return raw.replace(/^.*\//, "").toLowerCase();
+}
+
+function compSchedulePendingExpiry(token, entry) {
+  Misty.sleep(5000).then(() => {
+    const pendingIndex = compState.pendingLaunches.findIndex((p) => p.token === token);
+    if (pendingIndex < 0) return;
+    compState.pendingLaunches.splice(pendingIndex, 1);
+    const found = compFindEntryByUid(entry.uid);
+    if (!found || !found.entry.pending) return;
+    compState.workspaces[found.wsIndex].apps.splice(found.index, 1);
+    compNewMotion("app-remove", COMP_DURATIONS.app, false);
+    compPublishState();
+    Misty.relayout();
+  });
+}
+
+function compInstalledAppLabel(app) {
+  const label = String(app.name || app.id || "").trim().toLowerCase();
+  return label || "others";
+}
+
+function compLaunchInstalledApp(index, workspaceIndex) {
+  const app = compState.installedApps[index];
+  if (!app) return false;
+  const wsIndex = Number.isInteger(workspaceIndex)
+    ? workspaceIndex
+    : compState.activeWorkspace;
+  if (wsIndex < 0 || wsIndex >= compState.workspaces.length) return false;
+  const ws = compState.workspaces[wsIndex];
+  if (ws.apps.length >= COMP_MAX_APPS) return false; // ignore extra input
+
+  compState.selectedLauncher = COMP_APP_INDEX.others;
+  compState.selectedOtherIndex = compClampOtherIndex(index);
+
+  const entry = {
+    uid: compState.nextUid,
+    app: compInstalledAppLabel(app),
+    windowId: null,
+    pending: true,
+  };
+  compState.nextUid += 1;
+  ws.apps.push(entry);
+
+  const token = compState.nextLaunchToken;
+  compState.nextLaunchToken += 1;
+  compState.pendingLaunches.push({
+    token,
+    entryUid: entry.uid,
+    workspace: wsIndex,
+    installed: true,
+    appId: app.id,
+    appName: app.name,
+    execName: compExecutableName(app.exec),
+    startedAt: Date.now(),
+  });
+
+  compNewMotion("app-add", COMP_DURATIONS.app, false);
+  compPublishState();
+  compInvokeLaunch({ launch: () => Misty.apps.launch(app.id) });
+  compSchedulePendingExpiry(token, entry);
+  return true;
+}
+
 function compLaunchApp(appId, workspaceIndex) {
   if (!COMP_APP_BY_ID[appId]) return false;
+  if (appId === "others") {
+    compSelectOthers(true);
+    compPublishState();
+    return true;
+  }
   const wsIndex = Number.isInteger(workspaceIndex)
     ? workspaceIndex
     : compState.activeWorkspace;
@@ -23,23 +97,6 @@ function compLaunchApp(appId, workspaceIndex) {
   const launcherIndex = COMP_APP_INDEX[appId];
   if (typeof launcherIndex === "number") {
     compState.selectedLauncher = launcherIndex;
-  }
-
-  const appSpec = COMP_APP_BY_ID[appId];
-  if (appSpec && appSpec.picker) {
-    // While the external picker (wofi/fuzzel) has keyboard focus, let every
-    // key pass through so its query/Enter/Escape work instead of being
-    // consumed by the template's launcher shortcut handling.
-    compState.pickerOpen = true;
-    const token = ++compState.pickerToken;
-    compInvokeLaunch(appSpec);
-    compPublishState();
-    Misty.sleep(30000).then(() => {
-      if (compState.pickerToken !== token || !compState.pickerOpen) return;
-      compState.pickerOpen = false;
-      compPublishState();
-    });
-    return true;
   }
 
   const entry = {
@@ -66,18 +123,7 @@ function compLaunchApp(appId, workspaceIndex) {
 
   const spec = COMP_APP_BY_ID[appId];
   compInvokeLaunch(spec);
-
-  Misty.sleep(5000).then(() => {
-    const pendingIndex = compState.pendingLaunches.findIndex((p) => p.token === token);
-    if (pendingIndex < 0) return;
-    compState.pendingLaunches.splice(pendingIndex, 1);
-    const found = compFindEntryByUid(entry.uid);
-    if (!found || !found.entry.pending) return;
-    compState.workspaces[found.wsIndex].apps.splice(found.index, 1);
-    compNewMotion("app-remove", COMP_DURATIONS.app, false);
-    compPublishState();
-    Misty.relayout();
-  });
+  compSchedulePendingExpiry(token, entry);
 
   return true;
 }
@@ -114,8 +160,26 @@ function compAttachPendingWindow(ev) {
   // Prefer a full appId/title/cmd match so concurrent launches stay distinct.
   for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
     const pending = compState.pendingLaunches[i];
+    if (pending.installed) continue;
     const spec = COMP_APP_BY_ID[pending.app];
     if (spec && spec.match.test(text)) {
+      const attached = compAttachPendingEntry(pending, ev);
+      compState.pendingLaunches.splice(i, 1);
+      if (attached) return attached;
+      return null;
+    }
+  }
+  const lowerText = text.toLowerCase();
+  const cmdName = (ev.cmd || "").split("/").pop().toLowerCase();
+  for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
+    const pending = compState.pendingLaunches[i];
+    if (!pending.installed) continue;
+    const appId = String(pending.appId || "").toLowerCase();
+    const appName = String(pending.appName || "").toLowerCase();
+    const matchId = appId && lowerText.includes(appId);
+    const matchName = appName && lowerText.includes(appName);
+    const matchCmd = pending.execName && cmdName === pending.execName;
+    if (matchId || matchName || matchCmd) {
       const attached = compAttachPendingEntry(pending, ev);
       compState.pendingLaunches.splice(i, 1);
       if (attached) return attached;
@@ -126,6 +190,7 @@ function compAttachPendingWindow(ev) {
   const cmd = (ev.cmd || "").trim();
   for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
     const pending = compState.pendingLaunches[i];
+    if (pending.installed) continue;
     const spec = COMP_APP_BY_ID[pending.app];
     if (spec && spec.launchCmd && cmd === spec.launchCmd) {
       const attached = compAttachPendingEntry(pending, ev);
@@ -134,16 +199,22 @@ function compAttachPendingWindow(ev) {
       return null;
     }
   }
+  // Arbitrary desktop apps may not expose their appId/title at map time;
+  // adopt the next mapped window into the oldest pending installed launch.
+  for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
+    const pending = compState.pendingLaunches[i];
+    if (!pending.installed) continue;
+    const attached = compAttachPendingEntry(pending, ev);
+    compState.pendingLaunches.splice(i, 1);
+    if (attached) return attached;
+    return null;
+  }
   return null;
 }
 
 function compOnWindowOpened(ev) {
   if (!ev || typeof ev.id !== "number") return;
   if (compState.windowMap[ev.id]) return;
-  if (compState.pickerOpen) {
-    compState.pickerOpen = false;
-    compState.pickerToken += 1;
-  }
 
   const attached = compAttachPendingWindow(ev);
   let workspace = null;
@@ -414,7 +485,8 @@ function compOnTemplateEvent(ev) {
   if (action === "select") {
     const index = Number(payload.index);
     if (Number.isInteger(index) && index >= 0 && index < COMP_APP_SPECS.length) {
-      compState.selectedLauncher = index;
+      if (index === COMP_APP_INDEX.others) compSelectOthers(true);
+      else compState.selectedLauncher = index;
       compPublishState();
     }
   } else if (action === "add") {

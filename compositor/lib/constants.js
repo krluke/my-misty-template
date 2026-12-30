@@ -44,14 +44,8 @@ const COMP_APP_SPECS = [
     title: "Others",
     key: "d",
     match: /fuzzel|wofi|rofi|launcher/i,
-    // Launcher picker: opens an external app picker; the selected app's
-    // window is then adopted into the active workspace as a normal app.
-    picker: true,
-    launch: () => {
-      const launcher =
-        typeof Misty.env === "function" && Misty.env("MISTY_LAUNCHER");
-      return Misty.spawn(launcher || "fuzzel");
-    },
+    // Selecting Others expands the installed-application list in the
+    // MetaView launcher; individual apps are launched via Misty.apps.launch.
   },
 ];
 

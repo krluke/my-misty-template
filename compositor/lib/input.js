@@ -28,6 +28,30 @@ function compConsume(code) {
   return compHandled();
 }
 
+function compLauncherFlatCount() {
+  const count = compState.installedApps.length;
+  return 3 + (count > 0 ? count : 1);
+}
+
+function compCurrentLauncherFlatIndex() {
+  if (compState.selectedLauncher === COMP_APP_INDEX.others) {
+    const count = compState.installedApps.length;
+    return 3 + (count > 0 ? compClampOtherIndex(compState.selectedOtherIndex) : 0);
+  }
+  return compState.selectedLauncher;
+}
+
+function compSelectLauncherFlatIndex(index) {
+  if (index < 3) {
+    compState.selectedLauncher = index;
+    compState.selectedOtherIndex = 0;
+    return;
+  }
+  compState.selectedLauncher = COMP_APP_INDEX.others;
+  const count = compState.installedApps.length;
+  compState.selectedOtherIndex = count > 0 ? compClampOtherIndex(index - 3) : 0;
+}
+
 function compHandleIdleKey(code, mods, repeat) {
   const superOnly = !!mods.logo && !mods.ctrl && !mods.alt && !mods.shift;
 
@@ -69,17 +93,25 @@ function compHandleIdleKey(code, mods, repeat) {
 
   if (compIsMoveUp(code) || compIsMoveDown(code)) {
     const direction = compIsMoveDown(code) ? 1 : -1;
-    const total = COMP_APP_SPECS.length;
-    compState.selectedLauncher =
-      (compState.selectedLauncher + direction + total) % total;
+    const total = compLauncherFlatCount();
+    const current = compCurrentLauncherFlatIndex();
+    const next = (current + direction + total) % total;
+    compSelectLauncherFlatIndex(next);
     compPublishState();
     return compConsume(code);
   }
 
   if (code === COMP_KEY.ENTER) {
     if (!repeat) {
-      const selected = COMP_APP_SPECS[compState.selectedLauncher];
-      if (selected) compLaunchApp(selected.id, compState.activeWorkspace);
+      if (compState.selectedLauncher === COMP_APP_INDEX.others) {
+        compLaunchInstalledApp(
+          compState.selectedOtherIndex,
+          compState.activeWorkspace,
+        );
+      } else {
+        const selected = COMP_APP_SPECS[compState.selectedLauncher];
+        if (selected) compLaunchApp(selected.id, compState.activeWorkspace);
+      }
     }
     return compConsume(code);
   }
@@ -139,14 +171,6 @@ function compHandleFocusKey(code, mods, repeat) {
 globalThis.__misty_on_input = (ev) => {
   if (!ev || ev.type !== "key" || typeof ev.code !== "number") return null;
   const code = ev.code;
-  if (compState.pickerOpen) {
-    if (ev.pressed && (code === COMP_KEY.ENTER || code === COMP_KEY.ESC)) {
-      compState.pickerOpen = false;
-      compState.pickerToken += 1;
-      compPublishState();
-    }
-    return compPass();
-  }
   if (!ev.pressed) {
     compHeldCodes.delete(code);
     if (compConsumedCodes.has(code)) {

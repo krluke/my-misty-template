@@ -15,6 +15,7 @@ const workspaceIndicator = document.querySelector(".workspace-indicator");
 const systemStatus = document.querySelector(".system-status");
 const endLine = document.querySelector(".end-line");
 const dockItems = Array.from(document.querySelectorAll(".dock__item"));
+const othersList = document.getElementById("others-list");
 const clockTime = document.querySelector(".clock__time");
 const clockYear = document.querySelector(".clock__year");
 const clockDay = document.querySelector(".clock__day");
@@ -217,6 +218,11 @@ let lastSystemSlot = null;
 let lastEndLineSlot = null;
 let lastBatteryShown = null;
 let lastSoundShown = null;
+let othersTrack = null;
+let othersItems = [];
+let lastOthersAppsKey = null;
+let lastOthersSelected = -1;
+let lastOthersOpen = null;
 const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   slot: null,
   active: null,
@@ -225,6 +231,56 @@ const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   count: null,
   appsKey: null,
 }));
+
+function renderOthers(state, selected) {
+  if (!othersList) return;
+  const apps = Array.isArray(state.installedApps) ? state.installedApps : [];
+  const key = apps
+    .map((app) => `${app.id || ""}\u0000${app.name || ""}`)
+    .join("\u0001");
+  if (lastOthersAppsKey !== key) {
+    lastOthersAppsKey = key;
+    othersTrack = document.createElement("div");
+    othersTrack.className = "others-list__track";
+    othersItems = apps.map((app, index) => {
+      const item = document.createElement("div");
+      item.className = "others-list__item";
+      item.dataset.index = String(index);
+      item.dataset.appId = String(app.id || "");
+      item.setAttribute("role", "option");
+      const name = document.createElement("span");
+      name.className = "others-list__name";
+      name.textContent = String(app.name || app.id || "");
+      item.append(name);
+      othersTrack.append(item);
+      return item;
+    });
+    othersList.replaceChildren(othersTrack);
+    lastOthersSelected = -1;
+  }
+  const open = selected === 3;
+  if (lastOthersOpen !== open) {
+    lastOthersOpen = open;
+    othersList.classList.toggle("is-open", open);
+    othersList.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+  const count = apps.length;
+  const clamped =
+    count > 0
+      ? Math.max(0, Math.min(count - 1, Number(state.selectedOtherIndex) || 0))
+      : 0;
+  if (lastOthersSelected !== clamped) {
+    lastOthersSelected = clamped;
+    if (othersTrack) {
+      othersTrack.style.setProperty("--others-index", String(clamped));
+    }
+    othersItems.forEach((item, index) => {
+      const isSelected = index === clamped;
+      item.classList.toggle("is-selected", isSelected);
+      item.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+  }
+}
 
 function updateSystemStatus(force) {
   if (
@@ -259,6 +315,7 @@ function renderState(state) {
     0,
     Math.min(MAX_WORKSPACES - 1, Number(state.activeWorkspace) || 0),
   );
+  const selected = Number(state.selectedLauncher) || 0;
   const activeChanged = active !== lastActiveWorkspace;
   const workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
   const animateNew =
@@ -337,6 +394,8 @@ function renderState(state) {
     lastIndicatorActive = active;
   }
 
+  renderOthers(state, selected);
+
   if (activeChanged) {
     if (systemStatus) {
       const nextSlot = slotForOffset(-active);
@@ -355,7 +414,6 @@ function renderState(state) {
     lastActiveWorkspace = active;
   }
 
-  const selected = Number(state.selectedLauncher) || 0;
   if (lastSelectedLauncher !== selected) {
     dockItems.forEach((item, index) => {
       const isSelected = index === selected;

@@ -5,8 +5,8 @@ const compState = {
   activeWorkspace: 0,
   focusMode: false,
   focusedWindowId: null,
-  pickerOpen: false,
-  pickerToken: 0,
+  selectedOtherIndex: 0,
+  installedApps: [],
   workspaces: Array.from({ length: COMP_MAX_WORKSPACES }, () => ({ apps: [] })),
   windowMap: {},
   closingWindows: {},
@@ -46,7 +46,11 @@ function compPublicState() {
     activeWorkspace: compState.activeWorkspace,
     focusMode: compState.focusMode,
     focusedWindowId: compState.focusedWindowId,
-    pickerOpen: compState.pickerOpen,
+    selectedOtherIndex: compState.selectedOtherIndex,
+    installedApps: compState.installedApps.map((app) => ({
+      id: app.id,
+      name: app.name,
+    })),
     motion: {
       id: compState.motion.id,
       kind: compState.motion.kind,
@@ -143,6 +147,54 @@ function compScheduleSettle(durationMs, opts) {
     }
     if (changed) Misty.relayout();
   });
+}
+
+function compClampOtherIndex(index) {
+  const count = compState.installedApps.length;
+  if (count <= 0) return 0;
+  const value = Number.isInteger(index) ? index : 0;
+  return Math.max(0, Math.min(count - 1, value));
+}
+
+function compSelectOthers(resetToFirst) {
+  compState.selectedLauncher = COMP_APP_INDEX.others;
+  compState.selectedOtherIndex = resetToFirst
+    ? 0
+    : compClampOtherIndex(compState.selectedOtherIndex);
+}
+
+function compLoadInstalledApps() {
+  if (!Misty.apps || typeof Misty.apps.list !== "function") return;
+  Promise.resolve()
+    .then(() => Misty.apps.list())
+    .then((apps) => {
+      const list = (Array.isArray(apps) ? apps : [])
+        .filter(
+          (app) =>
+            app &&
+            typeof app.id === "string" &&
+            typeof app.name === "string" &&
+            app.name.trim().length > 0,
+        )
+        .map((app) => ({
+          id: app.id,
+          name: app.name.trim(),
+          exec: typeof app.exec === "string" ? app.exec : "",
+        }))
+        .sort(
+          (a, b) =>
+            a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
+            a.id.localeCompare(b.id),
+        );
+      compState.installedApps = list;
+      compState.selectedOtherIndex = compClampOtherIndex(
+        compState.selectedOtherIndex,
+      );
+      compPublishState();
+    })
+    .catch((err) =>
+      Misty.log("warn", `compositor installed app scan failed: ${err}`),
+    );
 }
 
 function compUpdateBattery() {
