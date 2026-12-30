@@ -29,11 +29,9 @@ function compConsume(code) {
 }
 
 function compHandleIdleKey(code, mods, repeat) {
-  const altOnly = !!mods.alt && !mods.ctrl && !mods.logo;
-  const shift = !!mods.shift;
+  const superOnly = !!mods.logo && !mods.ctrl && !mods.alt && !mods.shift;
 
-  if (altOnly) {
-    if (shift) return compPass();
+  if (superOnly) {
     if (compIsMoveUp(code)) {
       const next = compState.activeWorkspace - 1;
       if (next >= 0) compSwitchWorkspace(next);
@@ -90,10 +88,9 @@ function compHandleIdleKey(code, mods, repeat) {
 }
 
 function compHandleFocusKey(code, mods, repeat) {
-  const altOnly = !!mods.alt && !mods.ctrl && !mods.logo;
-  const logoOnly = !!mods.logo && !mods.ctrl && !mods.alt && !mods.shift;
+  const superOnly = !!mods.logo && !mods.ctrl && !mods.alt && !mods.shift;
 
-  if (altOnly && !mods.shift) {
+  if (superOnly) {
     if (compIsMoveUp(code)) {
       const next = compState.activeWorkspace - 1;
       if (next >= 0) compSwitchWorkspace(next, true);
@@ -125,7 +122,7 @@ function compHandleFocusKey(code, mods, repeat) {
   }
 
   // Super+Left/Right or Super+H/L moves focus between the split apps.
-  if (logoOnly) {
+  if (superOnly) {
     if (code === COMP_KEY.LEFT || code === COMP_KEY.H) {
       if (!repeat) compFocusWindow(-1);
       return compConsume(code);

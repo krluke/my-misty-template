@@ -72,18 +72,26 @@ globalThis.__misty_on_layout = (windows, output) => {
     if (entryIndex < 0) {
       const closing = compState.closingWindows[win.id];
       if (closing) {
-        const clipDesign = closing.screenClip || compState.fullClipMotion
-          ? COMP_GEO.screenRect
-          : COMP_GEO.tileClip(COMP_GEO.slotForOffset(wsIndex - compState.activeWorkspace));
-        const placement = compVisiblePlacement(
-          frame,
-          closing.designRect,
-          clipDesign,
-          outputName,
-          false,
-        );
-        placement.id = win.id;
-        placements.push(placement);
+        if (compState.focusMode && closing.screenClip) {
+          const placement = compVisiblePlacement(
+            frame,
+            closing.designRect,
+            COMP_GEO.screenRect,
+            outputName,
+            false,
+          );
+          placement.id = win.id;
+          placements.push(placement);
+        } else {
+          const hidden = compHiddenPlacement(
+            frame,
+            closing.designRect,
+            outputName,
+            true,
+          );
+          hidden.id = win.id;
+          placements.push(hidden);
+        }
       }
       continue;
     }
@@ -112,34 +120,14 @@ globalThis.__misty_on_layout = (windows, output) => {
       continue;
     }
 
+    // MetaView shows abstract labels only (WebDesk tile text); real
+    // application windows stay hidden and parked at their tile rect so
+    // Focus can zoom out of the matching slot.
     const slot = COMP_GEO.slotForOffset(offset);
-    const visibleSlot = Math.abs(offset) <= 1;
-    const keepOffscreen =
-      !visibleSlot &&
-      compState.workspaceSettling &&
-      compState.mappedOffscreen.has(wsIndex);
-
-    if (!visibleSlot && !keepOffscreen) {
-      const parkRect = COMP_GEO.tileRect(slot, entryIndex, count);
-      const hidden = compHiddenPlacement(frame, parkRect, outputName, true);
-      hidden.id = win.id;
-      placements.push(hidden);
-      continue;
-    }
-
-    const rect = COMP_GEO.tileRect(slot, entryIndex, count);
-    const clipDesign = compState.fullClipMotion
-      ? COMP_GEO.screenRect
-      : COMP_GEO.tileClip(slot);
-    const placement = compVisiblePlacement(
-      frame,
-      rect,
-      clipDesign,
-      outputName,
-      false,
-    );
-    placement.id = win.id;
-    placements.push(placement);
+    const parkRect = COMP_GEO.tileRect(slot, entryIndex, count);
+    const hidden = compHiddenPlacement(frame, parkRect, outputName, true);
+    hidden.id = win.id;
+    placements.push(hidden);
   }
 
   return placements;

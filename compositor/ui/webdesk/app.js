@@ -244,6 +244,7 @@ function renderState(state) {
 
     if (parts.workspace.dataset.slot !== slot) parts.workspace.dataset.slot = slot;
     parts.workspace.classList.toggle("is-active", isActive);
+    parts.workspace.classList.toggle("is-focused", focusMode && isActive);
     if (isActive) parts.workspace.setAttribute("aria-current", "true");
     else parts.workspace.removeAttribute("aria-current");
     parts.workspace.dataset.app = apps.length ? apps[apps.length - 1].app : "empty";

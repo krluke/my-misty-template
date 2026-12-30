@@ -55,11 +55,11 @@ webdesk-host
 
 - `↑/↓` / `J/K`: ランチャー選択
 - `Enter`: 選択アプリをアクティブワークスペースへ追加
-- `Alt+Enter/F/E/D`: アプリを追加
-- `Alt+Q`: 最後に追加したアプリを削除
-- `Alt+↑/↓` / `Alt+K/J`: ワークスペース移動
-- `Alt+1..9`: 番号指定でワークスペース移動
-- `Alt+O`: MetaView ⇔ Focus
+- `Super+Enter/F/E/D`: アプリを追加
+- `Super+Q`: 最後に追加したアプリを削除
+- `Super+↑/↓` / `Super+K/J`: ワークスペース移動
+- `Super+1..9`: 番号指定でワークスペース移動
+- `Super+O`: MetaView ⇔ Focus
 - Focus 内初期フォーカス: 最後に追加したアプリ
 - Focus 内フォーカス移動: `Super+Left/Right` または `Super+H/L`
 - Focus 内の通常キーはアプリへそのまま渡されます
