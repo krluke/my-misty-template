@@ -14,6 +14,7 @@ const COMP_GEO = (() => {
   };
   const splitW = (layoutW - splitGap) / 2; // 355.5
   const screenRect = { x: 0, y: 0, w: COMP_DESIGN_WIDTH, h: COMP_DESIGN_HEIGHT };
+  const hiddenClip = { x: -10000, y: -10000, w: 1, h: 1 };
   const focusRects = {
     full: { x: 28, y: 16, w: 1864, h: 1048 },
     right: { x: 966, y: 16, w: 926, h: 1048 },
@@ -96,6 +97,7 @@ const COMP_GEO = (() => {
     splitGap,
     splitW,
     screenRect,
+    hiddenClip,
     focusRects,
     slotDeltas,
     slotForOffset,

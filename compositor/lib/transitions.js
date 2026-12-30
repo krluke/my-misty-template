@@ -41,11 +41,6 @@ globalThis.__misty_on_transition = (kind, win) => {
     return compInstantTransition();
   }
 
-  // Entering Focus shows the real application immediately (no zoom/slide
-  // animation from the MetaView tile).
-  if (compState.focusMode && compState.motion.kind === "focus-enter") {
-    return compInstantTransition();
-  }
 
   // On Focus -> MetaView, non-active neighbour windows appear immediately in
   // their target slots (only the active workspace zooms back).
@@ -90,6 +85,6 @@ globalThis.__misty_on_transition = (kind, win) => {
     easing: COMP_EASING,
     fade: false,
     slide: true,
-    resize: kind === "zoom" ? "defer" : "immediate",
+    resize: "defer",
   };
 };

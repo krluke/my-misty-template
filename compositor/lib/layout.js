@@ -120,14 +120,27 @@ globalThis.__misty_on_layout = (windows, output) => {
       continue;
     }
 
-    // MetaView shows abstract labels only (WebDesk tile text); real
-    // application windows stay hidden and parked at their tile rect so
-    // Focus can zoom out of the matching slot.
+    // MetaView shows abstract labels only (WebDesk tile text). Windows in the
+    // visible/neighbour slots stay mapped and configured at their tile rect
+    // (clipped completely offscreen) so Focus can smoothly animate them from
+    // the tile to the full-screen focus rectangle.
     const slot = COMP_GEO.slotForOffset(offset);
-    const parkRect = COMP_GEO.tileRect(slot, entryIndex, count);
-    const hidden = compHiddenPlacement(frame, parkRect, outputName, true);
-    hidden.id = win.id;
-    placements.push(hidden);
+    const rect = COMP_GEO.tileRect(slot, entryIndex, count);
+    if (Math.abs(offset) <= 1) {
+      const placement = compVisiblePlacement(
+        frame,
+        rect,
+        COMP_GEO.hiddenClip,
+        outputName,
+        false,
+      );
+      placement.id = win.id;
+      placements.push(placement);
+    } else {
+      const hidden = compHiddenPlacement(frame, rect, outputName, true);
+      hidden.id = win.id;
+      placements.push(hidden);
+    }
   }
 
   return placements;
