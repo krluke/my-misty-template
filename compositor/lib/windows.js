@@ -299,8 +299,13 @@ function compOnWindowFocused(ev) {
   if (!ev || typeof ev.id !== "number") return;
   if (compState.focusMode) {
     const assignment = compState.windowMap[ev.id];
-    if (assignment && assignment.workspace === compState.activeWorkspace) {
+    if (
+      assignment &&
+      assignment.workspace === compState.activeWorkspace &&
+      compState.focusedWindowId !== ev.id
+    ) {
       compState.focusedWindowId = ev.id;
+      compPublishState();
     }
   }
 }
@@ -372,6 +377,7 @@ function compFocusWindow(direction) {
   const nextIndex = count - 1 - nextPosition;
   if (nextIndex !== currentIndex) {
     compState.focusedWindowId = ids[nextIndex];
+    compPublishState();
     Misty.focus(compState.focusedWindowId);
   }
   return true;

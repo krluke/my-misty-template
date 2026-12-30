@@ -88,3 +88,26 @@ globalThis.__misty_on_transition = (kind, win) => {
     resize: compState.focusMode ? "defer" : "immediate",
   };
 };
+
+// Focus-mode window borders: selected window gets a white ring, the other
+// visible window(s) in the active workspace get a gray ring. The decoration
+// scene is drawn behind the client surface, so the 4px border sits just
+// outside the window rectangle in the Focus margins / split gap.
+globalThis.__misty_on_decoration = (win) => {
+  if (!win || typeof win.id !== "number" || !compState.focusMode) return null;
+  const assignment = compState.windowMap[win.id];
+  if (!assignment || assignment.workspace !== compState.activeWorkspace) {
+    return null;
+  }
+  const selected = compState.focusedWindowId === win.id || win.active === true;
+  const color = selected ? "#ffffff" : "#8c8c8c";
+  return {
+    html:
+      `<style>html,body{margin:0;padding:0;background:transparent}` +
+      `.focus-frame{position:absolute;inset:0;box-sizing:border-box;` +
+      `border:4px solid ${color};background:transparent}</style>` +
+      `<div class="focus-frame"></div>`,
+    inset: 4,
+    input: false,
+  };
+};
