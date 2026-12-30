@@ -268,6 +268,11 @@ function renderState(state) {
       screenMaps[i],
       animateNew,
     );
+    for (const entry of apps) {
+      const screen = screenMaps[i].get(String(entry.uid));
+      if (!screen) continue;
+      screen.classList.toggle("is-real", entry.windowId != null);
+    }
   }
 
   if (workspaceIndicator) {

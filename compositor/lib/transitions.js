@@ -41,6 +41,12 @@ globalThis.__misty_on_transition = (kind, win) => {
     return compInstantTransition();
   }
 
+  // Entering Focus shows the real application immediately (no zoom/slide
+  // animation from the MetaView tile).
+  if (compState.focusMode && compState.motion.kind === "focus-enter") {
+    return compInstantTransition();
+  }
+
   // On Focus -> MetaView, non-active neighbour windows appear immediately in
   // their target slots (only the active workspace zooms back).
   if (!compState.focusMode && compState.motion.kind === "focus-exit") {
@@ -58,33 +64,6 @@ globalThis.__misty_on_transition = (kind, win) => {
     compState.motion.kind === "focus-exit"
   ) {
     duration = COMP_DURATIONS.focus;
-  }
-
-  // Entering Focus: zoom the real window from its MetaView tile rectangle
-  // (the same geometry the workspace panel scales from).
-  if (compState.focusMode && compState.motion.kind === "focus-enter") {
-    const wsIndex = compWorkspaceOfWindow(win.id);
-    if (wsIndex === compState.activeWorkspace) {
-      const ws = compState.workspaces[wsIndex];
-      const assign = compState.windowMap[win.id];
-      const entryIndex = ws && assign
-        ? ws.apps.findIndex((entry) => entry.uid === assign.uid)
-        : -1;
-      if (entryIndex >= 0) {
-        const count = ws.apps.length;
-        const tileDesign = COMP_GEO.tileRect("middle", entryIndex, count);
-        const frame = COMP_GEO.frame(Misty.output());
-        const local = COMP_GEO.mapRect(frame, tileDesign);
-        return {
-          duration: COMP_DURATIONS.focus,
-          easing: COMP_EASING,
-          fade: false,
-          slide: true,
-          from: { x: local.x, y: local.y, w: local.w, h: local.h },
-          resize: "defer",
-        };
-      }
-    }
   }
 
   if (kind === "open") {

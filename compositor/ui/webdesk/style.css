@@ -804,3 +804,13 @@ html[data-surface="chrome"] .compositor.is-focus-mode .workspace-indicator {
 .compositor.is-initializing * {
   transition: none !important;
 }
+
+/* Real application windows cover these focus placeholders; keeping them
+   transparent prevents placeholder text from flashing during Focus switches. */
+.focus-layer .app-screen.is-real {
+  background: transparent;
+}
+
+.focus-layer .app-screen.is-real .app-screen__name {
+  display: none;
+}
