@@ -314,8 +314,28 @@ function compRemoveLastApp() {
   const ws = compState.workspaces[compState.activeWorkspace];
   if (!ws || ws.apps.length === 0) return false;
   const oldCount = ws.apps.length;
-  const entryIndex = oldCount - 1;
-  const entry = ws.apps.pop();
+  let entryIndex = oldCount - 1;
+  if (compState.focusMode) {
+    // In Focus, close the selected (focused) window instead of the most
+    // recently added one. Fall back to the last real window entry when the
+    // focused id is unavailable.
+    const focusedIndex = ws.apps.findIndex(
+      (candidate) =>
+        candidate.windowId != null &&
+        candidate.windowId === compState.focusedWindowId,
+    );
+    if (focusedIndex >= 0) {
+      entryIndex = focusedIndex;
+    } else {
+      for (let i = ws.apps.length - 1; i >= 0; i -= 1) {
+        if (ws.apps[i].windowId != null) {
+          entryIndex = i;
+          break;
+        }
+      }
+    }
+  }
+  const entry = ws.apps.splice(entryIndex, 1)[0];
   if (entry.windowId != null) {
     const wsIndex = compState.activeWorkspace;
     const offset = wsIndex - compState.activeWorkspace;
@@ -339,13 +359,18 @@ function compRemoveLastApp() {
   );
   if (pendingIndex >= 0) compState.pendingLaunches.splice(pendingIndex, 1);
 
-  if (compState.focusMode && compState.focusedWindowId === entry.windowId) {
-    const next = compLastWindowEntry(compState.activeWorkspace);
-    compState.focusedWindowId = next ? next.windowId : null;
-    if (next) {
-      Misty.focus(next.windowId);
-    } else {
-      Misty.blur();
+  if (compState.focusMode) {
+    const focusedStillPresent =
+      compState.focusedWindowId != null &&
+      ws.apps.some((candidate) => candidate.windowId === compState.focusedWindowId);
+    if (compState.focusedWindowId === entry.windowId || !focusedStillPresent) {
+      const next = compLastWindowEntry(compState.activeWorkspace);
+      compState.focusedWindowId = next ? next.windowId : null;
+      if (next) {
+        Misty.focus(next.windowId);
+      } else {
+        Misty.blur();
+      }
     }
   }
   if (entry.windowId != null) {
