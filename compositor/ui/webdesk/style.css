@@ -84,6 +84,7 @@ body {
   width: 1920px;
   height: 1080px;
   overflow: hidden;
+  contain: layout paint style;
   background: var(--paper);
   color: var(--ink);
   transform: translate(-50%, -50%) scale(var(--scale));
@@ -178,6 +179,8 @@ body {
   top: var(--meta-workspace-top);
   width: var(--meta-workspace-width);
   height: var(--meta-workspace-height);
+  overflow: hidden;
+  contain: layout paint style;
   background: var(--ink);
   transform: translate(0, 0);
   transform-origin: 0 0;
@@ -251,37 +254,28 @@ body {
   top: 0;
   width: 100%;
   height: 100%;
+  --tile-base: 0px;
+  --tile-enter: 0px;
   background: var(--tile-color);
   color: var(--tile-name-color);
-  transform: translateX(0);
-  transition:
-    left var(--app-add-duration) var(--app-add-ease),
-    top var(--app-add-duration) var(--app-add-ease),
-    width var(--app-add-duration) var(--app-add-ease),
-    height var(--app-add-duration) var(--app-add-ease),
-    transform var(--app-add-duration) var(--app-add-ease);
-  will-change: left, top, width, height, transform;
+  transform: translateX(calc(var(--tile-base) + var(--tile-enter)));
+  transition: transform var(--app-add-duration) var(--app-add-ease);
+  will-change: transform;
 }
 
 /* New tiles wait just outside the layout's left edge before sliding in. */
 .workspace__tile.is-entering {
-  transform: translateX(-100%);
+  --tile-enter: -100%;
 }
 
-/* 2 apps: first app takes the right half. */
+/* 2 apps: first app slides to the right half (transform-only, no layout). */
 .workspace__layout[data-count="2"] .workspace__tile:nth-child(1) {
-  left: calc(50% + var(--tile-split-gap) / 2);
-  top: 0;
-  width: calc(50% - var(--tile-split-gap) / 2);
-  height: 100%;
+  --tile-base: calc(50% + var(--tile-split-gap) / 2);
 }
 
-/* 2 apps: second app takes the left half. */
+/* 2 apps: second app stays in the left half. */
 .workspace__layout[data-count="2"] .workspace__tile:nth-child(2) {
-  left: 0;
-  top: 0;
-  width: calc(50% - var(--tile-split-gap) / 2);
-  height: 100%;
+  --tile-base: 0px;
 }
 
 .workspace__name {
@@ -583,9 +577,11 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  contain: layout paint style;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--focus-duration) var(--focus-ease);
+  will-change: opacity;
 }
 
 .compositor.is-focus-mode .workspace.is-focused .focus-layer {
@@ -602,16 +598,15 @@ body {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  contain: layout paint style;
   background: var(--focus-screen-color);
   color: #ffffff;
   transform: translateX(0);
   transition:
     left var(--app-add-duration) var(--app-add-ease),
-    top var(--app-add-duration) var(--app-add-ease),
     width var(--app-add-duration) var(--app-add-ease),
-    height var(--app-add-duration) var(--app-add-ease),
     transform var(--app-add-duration) var(--app-add-ease);
-  will-change: left, top, width, height, transform;
+  will-change: transform;
 }
 
 .focus-layer .app-screen.is-entering {
@@ -768,12 +763,9 @@ body {
   transition: none !important;
 }
 
-/* Real application windows cover these focus placeholders; keeping them
-   transparent prevents placeholder text from flashing during Focus switches. */
+/* Real application windows replace these focus placeholders entirely.
+   Removing them from the scene avoids an unnecessary transparent layer and
+   hidden label in the Focus compositing path. */
 .focus-layer .app-screen.is-real {
-  background: transparent;
-}
-
-.focus-layer .app-screen.is-real .app-screen__name {
   display: none;
 }

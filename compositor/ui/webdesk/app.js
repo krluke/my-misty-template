@@ -7,7 +7,6 @@ const surfaceId =
   (w.currentSurface() && w.currentSurface().id) ||
   "desk";
 document.documentElement.dataset.surface = surfaceId;
-const isChrome = surfaceId === "chrome";
 
 const root = document.documentElement;
 const compositor = document.getElementById("compositor");
@@ -60,7 +59,6 @@ let soundLevel = 30;
 let batteryLevel = 90;
 
 function applySystemStatus(levels) {
-  if (isChrome) return;
   for (const [name, rawLevel] of Object.entries(levels)) {
     const meter = document.querySelector(`.system-meter--${name}`);
     const ink = STATUS_INK[name];
@@ -229,7 +227,6 @@ const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
 }));
 
 function updateSystemStatus(force) {
-  if (isChrome) return;
   if (
     !force &&
     lastBatteryShown === batteryLevel &&
@@ -340,7 +337,7 @@ function renderState(state) {
     lastIndicatorActive = active;
   }
 
-  if (!isChrome && activeChanged) {
+  if (activeChanged) {
     if (systemStatus) {
       const nextSlot = slotForOffset(-active);
       if (lastSystemSlot !== nextSlot) {
@@ -358,27 +355,25 @@ function renderState(state) {
     lastActiveWorkspace = active;
   }
 
-  if (!isChrome) {
-    const selected = Number(state.selectedLauncher) || 0;
-    if (lastSelectedLauncher !== selected) {
-      dockItems.forEach((item, index) => {
-        const isSelected = index === selected;
-        item.classList.toggle("is-selected", isSelected);
-        if (isSelected) item.setAttribute("aria-current", "true");
-        else item.removeAttribute("aria-current");
-      });
-      lastSelectedLauncher = selected;
-    }
-
-    if (state.status && typeof state.status.battery === "number") {
-      const nextBattery = Math.max(
-        0,
-        Math.min(100, Math.round(state.status.battery)),
-      );
-      batteryLevel = nextBattery;
-    }
-    updateSystemStatus(wasFirstRender);
+  const selected = Number(state.selectedLauncher) || 0;
+  if (lastSelectedLauncher !== selected) {
+    dockItems.forEach((item, index) => {
+      const isSelected = index === selected;
+      item.classList.toggle("is-selected", isSelected);
+      if (isSelected) item.setAttribute("aria-current", "true");
+      else item.removeAttribute("aria-current");
+    });
+    lastSelectedLauncher = selected;
   }
+
+  if (state.status && typeof state.status.battery === "number") {
+    const nextBattery = Math.max(
+      0,
+      Math.min(100, Math.round(state.status.battery)),
+    );
+    batteryLevel = nextBattery;
+  }
+  updateSystemStatus(wasFirstRender);
 
   if (instantSwitch && isNewMotion) {
     void compositor.offsetWidth;
@@ -404,14 +399,12 @@ w.ready
       started = true;
       if (snapshot && snapshot.template) startRendering(snapshot.template);
     }
-    if (!isChrome) {
-      const parsed = parseSoundProvider(w.providers && w.providers.snapshot
-        ? w.providers.snapshot()
-        : null);
-      if (parsed !== null) {
-        soundLevel = parsed;
-        updateSystemStatus(false);
-      }
+    const parsed = parseSoundProvider(w.providers && w.providers.snapshot
+      ? w.providers.snapshot()
+      : null);
+    if (parsed !== null) {
+      soundLevel = parsed;
+      updateSystemStatus(false);
     }
   })
   .catch((err) => console.error("webdesk ready failed:", err));
@@ -420,15 +413,13 @@ w.onTemplateState((envelope) => {
   startRendering(envelope);
 });
 
-if (!isChrome) {
-  w.onProviders((providers) => {
-    const parsed = parseSoundProvider(providers);
-    if (parsed !== null) {
-      soundLevel = parsed;
-      updateSystemStatus(false);
-    }
-  });
-}
+w.onProviders((providers) => {
+  const parsed = parseSoundProvider(providers);
+  if (parsed !== null) {
+    soundLevel = parsed;
+    updateSystemStatus(false);
+  }
+});
 
 if (surfaceId === "desk" && w.stats) {
   Promise.resolve()
