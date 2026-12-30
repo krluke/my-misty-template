@@ -135,6 +135,15 @@ globalThis.__misty_on_layout = (windows, output) => {
         false,
       );
       placement.id = win.id;
+      // Pre-configure the client at the Focus canvas size while it is clipped
+      // out in MetaView. Entering Focus can then scale the already-rendered
+      // full-size buffer smoothly without a reflow/snap at the end.
+      const focusMapped = COMP_GEO.mapRect(
+        frame,
+        COMP_GEO.focusRect(entryIndex, count),
+      );
+      placement.bufW = focusMapped.w;
+      placement.bufH = focusMapped.h;
       placements.push(placement);
     } else {
       const hidden = compHiddenPlacement(frame, rect, outputName, true);

@@ -85,6 +85,6 @@ globalThis.__misty_on_transition = (kind, win) => {
     easing: COMP_EASING,
     fade: false,
     slide: true,
-    resize: "defer",
+    resize: compState.focusMode ? "defer" : "immediate",
   };
 };
