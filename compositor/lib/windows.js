@@ -75,7 +75,13 @@ function compLaunchInstalledApp(index, workspaceIndex) {
 
   compNewMotion("app-add", COMP_DURATIONS.app, false);
   compPublishState();
-  compInvokeLaunch({ launch: () => Misty.apps.launch(app.id) });
+  if (app.id === "foot") {
+    compInvokeLaunch({
+      launch: () => Misty.spawn(`foot ${COMP_FOOT_OPTS}`),
+    });
+  } else {
+    compInvokeLaunch({ launch: () => Misty.apps.launch(app.id) });
+  }
   compSchedulePendingExpiry(token, entry);
   return true;
 }

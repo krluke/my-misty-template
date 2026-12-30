@@ -5,6 +5,11 @@ const COMP_DESIGN_HEIGHT = 1080;
 const COMP_MAX_WORKSPACES = 9;
 const COMP_MAX_APPS = 2;
 const COMP_EASING = "cubic-bezier(0.22, 0.8, 0.26, 1)";
+// Keep foot filling its compositor-assigned tile when changing font size
+// (Ctrl+-/+). With resize-keep-grid/resize-by-cells enabled, foot resizes its
+// own surface to a cell-rounded/floating-friendly size, which can leave gaps
+// or overflow the Focus rect and cover the window frame.
+const COMP_FOOT_OPTS = "-o resize-by-cells=no -o resize-keep-grid=no";
 const COMP_DURATIONS = {
   app: 380,
   workspace: 420,
@@ -19,7 +24,7 @@ const COMP_APP_SPECS = [
     title: "Terminal",
     key: "enter",
     match: /foot|alacritty|kitty|wezterm|terminal/i,
-    launch: () => Misty.spawn("foot"),
+    launch: () => Misty.spawn(`foot ${COMP_FOOT_OPTS}`),
   },
   {
     id: "firefox",
@@ -37,7 +42,7 @@ const COMP_APP_SPECS = [
     // arrive later via window-updated. Use launchCmd as a fallback to attach
     // the pending Yazi tile to its foot-hosted window.
     launchCmd: "foot",
-    launch: () => Misty.spawn("foot --app-id=yazi yazi"),
+    launch: () => Misty.spawn(`foot --app-id=yazi ${COMP_FOOT_OPTS} yazi`),
   },
   {
     id: "others",
