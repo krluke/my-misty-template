@@ -33,14 +33,25 @@ const COMP_APP_SPECS = [
     title: "Yazi",
     key: "e",
     match: /yazi/i,
-    launch: () => Misty.spawn("yazi"),
+    // The initial window-opened event only carries cmd ("foot"); appId/title
+    // arrive later via window-updated. Use launchCmd as a fallback to attach
+    // the pending Yazi tile to its foot-hosted window.
+    launchCmd: "foot",
+    launch: () => Misty.spawn("foot --app-id=yazi yazi"),
   },
   {
     id: "others",
     title: "Others",
     key: "d",
     match: /fuzzel|wofi|rofi|launcher/i,
-    launch: () => Misty.spawn("fuzzel"),
+    // Launcher picker: opens an external app picker; the selected app's
+    // window is then adopted into the active workspace as a normal app.
+    picker: true,
+    launch: () => {
+      const launcher =
+        typeof Misty.env === "function" && Misty.env("MISTY_LAUNCHER");
+      return Misty.spawn(launcher || "fuzzel");
+    },
   },
 ];
 

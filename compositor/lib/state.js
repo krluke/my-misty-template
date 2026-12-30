@@ -5,6 +5,8 @@ const compState = {
   activeWorkspace: 0,
   focusMode: false,
   focusedWindowId: null,
+  pickerOpen: false,
+  pickerToken: 0,
   workspaces: Array.from({ length: COMP_MAX_WORKSPACES }, () => ({ apps: [] })),
   windowMap: {},
   closingWindows: {},
@@ -44,6 +46,7 @@ function compPublicState() {
     activeWorkspace: compState.activeWorkspace,
     focusMode: compState.focusMode,
     focusedWindowId: compState.focusedWindowId,
+    pickerOpen: compState.pickerOpen,
     motion: {
       id: compState.motion.id,
       kind: compState.motion.kind,

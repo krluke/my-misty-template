@@ -34,7 +34,7 @@ webdesk-host
 | `compositor/lib/transitions.js` | `__misty_on_transition`（スライド・ズーム・close） |
 | `compositor/lib/input.js` | `__misty_on_input`（キーボード操作） |
 | `compositor/lib/windows.js` | アプリ起動・ウィンドウ割当・ワークスペース切替 |
-| `compositor/ui/webdesk/webdesk.json` | WebDesk manifest（`desk` 背景 + `chrome` 透明オーバーレイ） |
+| `compositor/ui/webdesk/webdesk.json` | WebDesk manifest（フルスクリーンの `desk` サーフェス） |
 | `compositor/ui/webdesk/index.html` / `style.css` / `app.js` | Template state を描画する WebDesk UI |
 | `compositor/ui/webdesk/sdk.js` | misty-webdesk SDK のコピー |
 
@@ -46,8 +46,8 @@ webdesk-host
 | --- | --- |
 | Terminal | `foot` |
 | Firefox | `Misty.apps.launch("firefox")` |
-| Yazi | `yazi` を直接起動 |
-| Others | `fuzzel`（環境に合わせて変更） |
+| Yazi | `foot --app-id=yazi yazi` で端末内起動 |
+| Others | `MISTY_LAUNCHER`（未設定時は `fuzzel`）のピッカー。選択したアプリをアクティブ WS に追加 |
 
 1 ワークスペース最大 2 アプリです。上限を超える追加入力は無視されます。
 

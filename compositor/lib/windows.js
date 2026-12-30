@@ -25,6 +25,23 @@ function compLaunchApp(appId, workspaceIndex) {
     compState.selectedLauncher = launcherIndex;
   }
 
+  const appSpec = COMP_APP_BY_ID[appId];
+  if (appSpec && appSpec.picker) {
+    // While the external picker (wofi/fuzzel) has keyboard focus, let every
+    // key pass through so its query/Enter/Escape work instead of being
+    // consumed by the template's launcher shortcut handling.
+    compState.pickerOpen = true;
+    const token = ++compState.pickerToken;
+    compInvokeLaunch(appSpec);
+    compPublishState();
+    Misty.sleep(30000).then(() => {
+      if (compState.pickerToken !== token || !compState.pickerOpen) return;
+      compState.pickerOpen = false;
+      compPublishState();
+    });
+    return true;
+  }
+
   const entry = {
     uid: compState.nextUid,
     app: appId,
@@ -66,33 +83,55 @@ function compLaunchApp(appId, workspaceIndex) {
 }
 
 function compGuessAppForWindow(appId, cmd, title) {
-  const text = `${appId || ""} ${cmd || ""} ${title || ""}`;
+  // Match appId/title before the executable name: foot-hosted apps (Yazi)
+  // share cmd "foot" with Terminal but announce their real appId later.
+  const labels = `${appId || ""} ${title || ""}`;
   for (const spec of COMP_APP_SPECS) {
-    if (spec.match.test(text)) return spec.id;
+    if (spec.match.test(labels)) return spec.id;
+  }
+  const cmdText = cmd || "";
+  for (const spec of COMP_APP_SPECS) {
+    if (spec.match.test(cmdText)) return spec.id;
   }
   return "others";
 }
 
+function compAttachPendingEntry(pending, ev) {
+  const found = compFindEntryByUid(pending.entryUid);
+  if (!found || !found.entry.pending) return null;
+  const entry = found.entry;
+  entry.windowId = ev.id;
+  entry.pending = false;
+  compState.windowMap[ev.id] = {
+    workspace: found.wsIndex,
+    uid: entry.uid,
+  };
+  return { workspace: found.wsIndex, entry };
+}
+
 function compAttachPendingWindow(ev) {
   const text = `${ev.appId || ""} ${ev.cmd || ""} ${ev.title || ""}`;
+  // Prefer a full appId/title/cmd match so concurrent launches stay distinct.
   for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
     const pending = compState.pendingLaunches[i];
     const spec = COMP_APP_BY_ID[pending.app];
     if (spec && spec.match.test(text)) {
-      const found = compFindEntryByUid(pending.entryUid);
-      if (!found || !found.entry.pending) {
-        compState.pendingLaunches.splice(i, 1);
-        return null;
-      }
-      const entry = found.entry;
-      entry.windowId = ev.id;
-      entry.pending = false;
-      compState.windowMap[ev.id] = {
-        workspace: found.wsIndex,
-        uid: entry.uid,
-      };
+      const attached = compAttachPendingEntry(pending, ev);
       compState.pendingLaunches.splice(i, 1);
-      return { workspace: found.wsIndex, entry };
+      if (attached) return attached;
+      return null;
+    }
+  }
+  // Fall back to the launched executable (e.g. Yazi hosted inside foot).
+  const cmd = (ev.cmd || "").trim();
+  for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
+    const pending = compState.pendingLaunches[i];
+    const spec = COMP_APP_BY_ID[pending.app];
+    if (spec && spec.launchCmd && cmd === spec.launchCmd) {
+      const attached = compAttachPendingEntry(pending, ev);
+      compState.pendingLaunches.splice(i, 1);
+      if (attached) return attached;
+      return null;
     }
   }
   return null;
@@ -101,6 +140,10 @@ function compAttachPendingWindow(ev) {
 function compOnWindowOpened(ev) {
   if (!ev || typeof ev.id !== "number") return;
   if (compState.windowMap[ev.id]) return;
+  if (compState.pickerOpen) {
+    compState.pickerOpen = false;
+    compState.pickerToken += 1;
+  }
 
   const attached = compAttachPendingWindow(ev);
   let workspace = null;
@@ -117,6 +160,8 @@ function compOnWindowOpened(ev) {
       app: compGuessAppForWindow(ev.appId, ev.cmd, ev.title),
       windowId: ev.id,
       pending: false,
+      auto: true,
+      cmd: ev.cmd || "",
     };
     compState.nextUid += 1;
     compState.workspaces[workspace].apps.push(entry);
@@ -134,6 +179,19 @@ function compOnWindowOpened(ev) {
   Misty.relayout();
   if (focusTarget !== null) {
     Misty.focus(focusTarget);
+  }
+}
+
+function compOnWindowUpdated(ev) {
+  if (!ev || typeof ev.id !== "number") return;
+  const assignment = compState.windowMap[ev.id];
+  if (!assignment) return;
+  const found = compFindEntryByUid(assignment.uid);
+  if (!found || !found.entry.auto) return;
+  const nextApp = compGuessAppForWindow(ev.appId, found.entry.cmd, ev.title);
+  if (nextApp !== found.entry.app) {
+    found.entry.app = nextApp;
+    compPublishState();
   }
 }
 
@@ -340,6 +398,8 @@ function compAdoptExistingWindows() {
       app: compGuessAppForWindow(win.appId, win.cmd, win.title),
       windowId: win.id,
       pending: false,
+      auto: true,
+      cmd: win.cmd || "",
     };
     compState.nextUid += 1;
     compState.workspaces[workspace].apps.push(entry);

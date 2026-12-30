@@ -22,20 +22,6 @@
       "keyboard": "none",
       "visible": true,
       "capabilities": ["template", "stats", "providers"]
-    },
-    {
-      "id": "chrome",
-      "page": "index.html?surface=chrome",
-      "engine": "webkit",
-      "layer": "overlay",
-      "anchor": ["top", "bottom", "left", "right"],
-      "width": 0,
-      "height": 0,
-      "keyboard": "none",
-      "visible": true,
-      "transparent": true,
-      "input": "none",
-      "capabilities": []
     }
   ]
 }

@@ -139,6 +139,14 @@ function compHandleFocusKey(code, mods, repeat) {
 globalThis.__misty_on_input = (ev) => {
   if (!ev || ev.type !== "key" || typeof ev.code !== "number") return null;
   const code = ev.code;
+  if (compState.pickerOpen) {
+    if (ev.pressed && (code === COMP_KEY.ENTER || code === COMP_KEY.ESC)) {
+      compState.pickerOpen = false;
+      compState.pickerToken += 1;
+      compPublishState();
+    }
+    return compPass();
+  }
   if (!ev.pressed) {
     compHeldCodes.delete(code);
     if (compConsumedCodes.has(code)) {

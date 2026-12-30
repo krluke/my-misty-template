@@ -1,3 +1,8 @@
+// Wrap the whole template in a function scope so hot reloads never collide
+// with top-level lexical declarations left in the V8 isolate.
+(function () {
+"use strict";
+
 // Compositor — Misty Template entry point.
 //
 //   MISTY_TEMPLATE_DIR=<dir> misty-compositor --template compositor
@@ -45,6 +50,7 @@ Misty.setKeybinds([
 ]);
 
 Misty.on("window-opened", compOnWindowOpened);
+Misty.on("window-updated", compOnWindowUpdated);
 Misty.on("window-closed", compOnWindowClosed);
 Misty.on("window-focused", compOnWindowFocused);
 Misty.on("template-event", compOnTemplateEvent);
@@ -58,3 +64,5 @@ compUpdateBattery();
 Misty.setInterval(compUpdateBattery, 5000);
 
 Misty.log("info", "compositor template loaded");
+
+})();

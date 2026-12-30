@@ -211,6 +211,36 @@ function syncKeyedChildren(container, entries, className, labelClassName, map, a
 
 let firstRender = true;
 let lastMotionId = 0;
+let lastSelectedLauncher = -1;
+let lastActiveWorkspace = -1;
+let lastFocusMode = null;
+let lastIndicatorActive = -1;
+let lastSystemSlot = null;
+let lastEndLineSlot = null;
+let lastBatteryShown = null;
+let lastSoundShown = null;
+const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
+  slot: null,
+  active: null,
+  focused: null,
+  datasetApp: null,
+  count: null,
+  appsKey: null,
+}));
+
+function updateSystemStatus(force) {
+  if (isChrome) return;
+  if (
+    !force &&
+    lastBatteryShown === batteryLevel &&
+    lastSoundShown === soundLevel
+  ) {
+    return;
+  }
+  lastBatteryShown = batteryLevel;
+  lastSoundShown = soundLevel;
+  applySystemStatus({ sound: soundLevel, battery: batteryLevel });
+}
 
 function renderState(state) {
   if (!state) return;
@@ -223,12 +253,16 @@ function renderState(state) {
   if (instantSwitch && isNewMotion) compositor.classList.add("is-focus-switching");
 
   const focusMode = state.focusMode === true || state.focusMode === "focus";
-  compositor.classList.toggle("is-focus-mode", focusMode);
+  if (lastFocusMode !== focusMode) {
+    compositor.classList.toggle("is-focus-mode", focusMode);
+    lastFocusMode = focusMode;
+  }
 
   const active = Math.max(
     0,
     Math.min(MAX_WORKSPACES - 1, Number(state.activeWorkspace) || 0),
   );
+  const activeChanged = active !== lastActiveWorkspace;
   const workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
   const animateNew =
     !firstRender && isNewMotion && motion.kind === "app-add";
@@ -241,65 +275,109 @@ function renderState(state) {
     const offset = i - active;
     const slot = slotForOffset(offset);
     const isActive = offset === 0;
+    const isFocused = focusMode && isActive;
+    const datasetApp = apps.length ? apps[apps.length - 1].app : "empty";
+    const appsKey = apps
+      .map((entry) => `${entry.uid}:${entry.app}:${entry.windowId ?? ""}`)
+      .join("|");
+    const cache = lastWorkspaceRender[i];
 
-    if (parts.workspace.dataset.slot !== slot) parts.workspace.dataset.slot = slot;
-    parts.workspace.classList.toggle("is-active", isActive);
-    parts.workspace.classList.toggle("is-focused", focusMode && isActive);
-    if (isActive) parts.workspace.setAttribute("aria-current", "true");
-    else parts.workspace.removeAttribute("aria-current");
-    parts.workspace.dataset.app = apps.length ? apps[apps.length - 1].app : "empty";
-    parts.layout.dataset.count = String(apps.length);
-    parts.focusLayer.dataset.count = String(apps.length);
-    parts.focusLayer.dataset.workspace = String(i + 1);
-
-    syncKeyedChildren(
-      parts.layout,
-      apps,
-      "workspace__tile",
-      "workspace__name",
-      tileMaps[i],
-      animateNew,
-    );
-    syncKeyedChildren(
-      parts.focusLayer,
-      apps,
-      "app-screen",
-      "app-screen__name",
-      screenMaps[i],
-      animateNew,
-    );
-    for (const entry of apps) {
-      const screen = screenMaps[i].get(String(entry.uid));
-      if (!screen) continue;
-      screen.classList.toggle("is-real", entry.windowId != null);
+    if (cache.slot !== slot) {
+      parts.workspace.dataset.slot = slot;
+      cache.slot = slot;
+    }
+    if (cache.active !== isActive) {
+      parts.workspace.classList.toggle("is-active", isActive);
+      if (isActive) parts.workspace.setAttribute("aria-current", "true");
+      else parts.workspace.removeAttribute("aria-current");
+      cache.active = isActive;
+    }
+    if (cache.focused !== isFocused) {
+      parts.workspace.classList.toggle("is-focused", isFocused);
+      cache.focused = isFocused;
+    }
+    if (cache.datasetApp !== datasetApp) {
+      parts.workspace.dataset.app = datasetApp;
+      cache.datasetApp = datasetApp;
+    }
+    if (cache.count !== apps.length) {
+      parts.layout.dataset.count = String(apps.length);
+      parts.focusLayer.dataset.count = String(apps.length);
+      parts.focusLayer.dataset.workspace = String(i + 1);
+      cache.count = apps.length;
+    }
+    if (cache.appsKey !== appsKey) {
+      syncKeyedChildren(
+        parts.layout,
+        apps,
+        "workspace__tile",
+        "workspace__name",
+        tileMaps[i],
+        animateNew,
+      );
+      syncKeyedChildren(
+        parts.focusLayer,
+        apps,
+        "app-screen",
+        "app-screen__name",
+        screenMaps[i],
+        animateNew,
+      );
+      for (const entry of apps) {
+        const screen = screenMaps[i].get(String(entry.uid));
+        if (!screen) continue;
+        screen.classList.toggle("is-real", entry.windowId != null);
+      }
+      cache.appsKey = appsKey;
     }
   }
 
-  if (workspaceIndicator) {
+  if (workspaceIndicator && lastIndicatorActive !== active) {
     const dots = workspaceIndicator.querySelectorAll(".workspace-indicator__dot");
     dots.forEach((dot, index) => {
       dot.classList.toggle("is-active", index === active);
     });
+    lastIndicatorActive = active;
   }
-  if (!isChrome) {
-    if (systemStatus) systemStatus.dataset.slot = slotForOffset(-active);
-    if (endLine) {
-      endLine.dataset.slot = slotForOffset(MAX_WORKSPACES - 1 - active);
+
+  if (!isChrome && activeChanged) {
+    if (systemStatus) {
+      const nextSlot = slotForOffset(-active);
+      if (lastSystemSlot !== nextSlot) {
+        systemStatus.dataset.slot = nextSlot;
+        lastSystemSlot = nextSlot;
+      }
     }
+    if (endLine) {
+      const nextSlot = slotForOffset(MAX_WORKSPACES - 1 - active);
+      if (lastEndLineSlot !== nextSlot) {
+        endLine.dataset.slot = nextSlot;
+        lastEndLineSlot = nextSlot;
+      }
+    }
+    lastActiveWorkspace = active;
   }
 
   if (!isChrome) {
-    dockItems.forEach((item, index) => {
-      const selected = index === Number(state.selectedLauncher);
-      item.classList.toggle("is-selected", selected);
-      if (selected) item.setAttribute("aria-current", "true");
-      else item.removeAttribute("aria-current");
-    });
+    const selected = Number(state.selectedLauncher) || 0;
+    if (lastSelectedLauncher !== selected) {
+      dockItems.forEach((item, index) => {
+        const isSelected = index === selected;
+        item.classList.toggle("is-selected", isSelected);
+        if (isSelected) item.setAttribute("aria-current", "true");
+        else item.removeAttribute("aria-current");
+      });
+      lastSelectedLauncher = selected;
+    }
 
     if (state.status && typeof state.status.battery === "number") {
-      batteryLevel = Math.max(0, Math.min(100, Math.round(state.status.battery)));
+      const nextBattery = Math.max(
+        0,
+        Math.min(100, Math.round(state.status.battery)),
+      );
+      batteryLevel = nextBattery;
     }
-    applySystemStatus({ sound: soundLevel, battery: batteryLevel });
+    updateSystemStatus(wasFirstRender);
   }
 
   if (instantSwitch && isNewMotion) {
@@ -332,7 +410,7 @@ w.ready
         : null);
       if (parsed !== null) {
         soundLevel = parsed;
-        applySystemStatus({ sound: soundLevel, battery: batteryLevel });
+        updateSystemStatus(false);
       }
     }
   })
@@ -347,7 +425,7 @@ if (!isChrome) {
     const parsed = parseSoundProvider(providers);
     if (parsed !== null) {
       soundLevel = parsed;
-      applySystemStatus({ sound: soundLevel, battery: batteryLevel });
+      updateSystemStatus(false);
     }
   });
 }

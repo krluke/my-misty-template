@@ -763,43 +763,6 @@ body {
 }
 
 
-/* ── WebDesk dual-surface presentation ─────────────────────────────── */
-html[data-surface="desk"] .workspace__number,
-html[data-surface="desk"] .workspace-indicator {
-  display: none;
-}
-
-html[data-surface="chrome"],
-html[data-surface="chrome"] body {
-  background: transparent;
-}
-
-html[data-surface="chrome"] .compositor {
-  background: transparent;
-}
-
-html[data-surface="chrome"] .clock,
-html[data-surface="chrome"] .rail,
-html[data-surface="chrome"] .dock,
-html[data-surface="chrome"] .system-status,
-html[data-surface="chrome"] .end-line,
-html[data-surface="chrome"] .workspace__layout,
-html[data-surface="chrome"] .focus-layer {
-  display: none;
-}
-
-html[data-surface="chrome"] .workspace {
-  background: transparent;
-}
-
-html[data-surface="chrome"] .workspace-indicator {
-  opacity: 0;
-}
-
-html[data-surface="chrome"] .compositor.is-focus-mode .workspace-indicator {
-  opacity: 1;
-}
-
 .compositor.is-initializing,
 .compositor.is-initializing * {
   transition: none !important;
