@@ -37,7 +37,7 @@
   --rail-circle-size: var(--tile-name-size);
   --rail-circle-stroke: 4px;
   --app-row-step: 85.5px;
-  --app-title-left: 368px;
+  --app-title-left: 156px;
   --app-add-duration: 380ms;
   --app-add-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   /* App tiles have no background for now; only the lowercase labels show. */
@@ -107,7 +107,6 @@ body {
 }
 
 .clock p,
-.dock__key,
 .dock__title {
   position: absolute;
   margin: 0;
@@ -775,10 +774,6 @@ body {
   inset: 0;
 }
 
-.dock__key {
-  font-size: 30px;
-}
-
 .dock__title {
   font-size: 90px;
   transform: translateX(0);
@@ -811,35 +806,19 @@ body {
   }
 }
 
-/* Four launcher rows. The key label keeps its own right-aligned x position
-   (based on its width); the title keeps its optical left position. */
-.dock__item[data-app="terminal"] .dock__key {
-  left: 156.25px;
-  top: 222.5px;
-}
-
+/* Launcher rows: titles share one left edge across both tabs. */
 .dock__item[data-app="terminal"] .dock__title {
-  left: 368px;
+  left: var(--app-title-left);
   top: 213.5px;
 }
 
-.dock__item[data-app="firefox"] .dock__key {
-  left: 227.25px;
-  top: 305.5px;
-}
-
 .dock__item[data-app="firefox"] .dock__title {
-  left: 363px;
+  left: var(--app-title-left);
   top: 299px;
 }
 
-.dock__item[data-app="yazi"] .dock__key {
-  left: 222.25px;
-  top: 390.5px;
-}
-
 .dock__item[data-app="yazi"] .dock__title {
-  left: 369px;
+  left: var(--app-title-left);
   top: 384px;
 }
 
