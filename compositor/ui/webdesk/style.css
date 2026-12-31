@@ -36,6 +36,8 @@
   --rail-circle-gap: 12px;
   --rail-circle-size: var(--tile-name-size);
   --rail-circle-stroke: 4px;
+  --app-row-step: 85.5px;
+  --app-title-left: 368px;
   --app-add-duration: 380ms;
   --app-add-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   /* App tiles have no background for now; only the lowercase labels show. */
@@ -720,6 +722,54 @@ body {
   left: 100%;
 }
 
+.dock__page--apps {
+  overflow: hidden;
+}
+
+.apps-viewport {
+  position: absolute;
+  left: 0;
+  top: 213.5px;
+  right: 0;
+  bottom: 24px;
+  overflow: hidden;
+}
+
+.apps-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--apps-index, 0) * var(--app-row-step) * -1));
+  transition: transform var(--selection-duration) var(--selection-ease);
+  will-change: transform;
+}
+
+.app-entry {
+  position: relative;
+  flex: 0 0 var(--app-row-step);
+  width: 100%;
+  height: var(--app-row-step);
+}
+
+.app-entry .dock__title {
+  left: var(--app-title-left);
+  top: 0;
+  text-transform: uppercase;
+  max-width: calc(
+    var(--meta-workspace-left) - var(--app-title-left) - var(--selection-shift) -
+      12px
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-entry.is-selected .dock__title {
+  transform: translateX(var(--selection-shift));
+}
+
 .dock__item {
   position: absolute;
   inset: 0;
@@ -755,7 +805,8 @@ body {
   .clock,
   .rail,
   .dock,
-  .dock__track {
+  .dock__track,
+  .apps-track {
     transition: none;
   }
 }
@@ -794,7 +845,8 @@ body {
 
 /* During rapid selection snaps titles and shortens the list scroll/fade so
    repeated key presses stay crisp instead of stacking long transitions. */
-.compositor.is-rapid-selection .dock__title {
+.compositor.is-rapid-selection .dock__title,
+.compositor.is-rapid-selection .apps-track {
   transition-duration: 110ms;
 }
 

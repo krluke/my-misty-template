@@ -17,7 +17,7 @@ const endLine = document.querySelector(".end-line");
 const dock = document.querySelector(".dock");
 const dockItems = Array.from(document.querySelectorAll(".dock__item"));
 const railCircles = Array.from(document.querySelectorAll(".rail-circle"));
-const othersList = document.getElementById("others-list");
+const appsTrack = document.querySelector(".apps-track");
 let installedApps = [];
 let installedAppsKey = "";
 let latestState = null;
@@ -237,11 +237,9 @@ let lastSystemSlot = null;
 let lastEndLineSlot = null;
 let lastBatteryShown = null;
 let lastSoundShown = null;
-let othersTrack = null;
-let othersItems = [];
-let lastOthersAppsKey = null;
-let lastOthersSelected = -1;
-let lastOthersOpen = null;
+let appsTabItems = [];
+let lastAppsRenderKey = null;
+let lastAppsTabSelected = -1;
 const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   slot: null,
   active: null,
@@ -270,59 +268,47 @@ function normalizeInstalledApps(apps) {
     );
 }
 
-function renderOthers(state, selected) {
-  if (!othersList) return;
+function renderInstalledApps(state) {
+  if (!appsTrack) return;
   const apps = installedApps;
-  if (lastOthersAppsKey !== installedAppsKey) {
-    lastOthersAppsKey = installedAppsKey;
-    othersTrack = document.createElement("div");
-    othersTrack.className = "others-list__track";
-    othersItems = apps.map((app, index) => {
+  if (lastAppsRenderKey !== installedAppsKey) {
+    lastAppsRenderKey = installedAppsKey;
+    appsTabItems = apps.map((app, index) => {
       const item = document.createElement("div");
-      item.className = "others-list__item";
+      item.className = "app-entry";
       item.dataset.index = String(index);
       item.dataset.appId = String(app.id || "");
       item.setAttribute("role", "option");
       const name = document.createElement("span");
-      name.className = "others-list__name";
+      name.className = "dock__title";
       name.textContent = String(app.name || app.id || "");
       item.append(name);
-      othersTrack.append(item);
       return item;
     });
-    othersList.replaceChildren(othersTrack);
-    lastOthersSelected = -1;
-  }
-  const open = selected === 3;
-  if (lastOthersOpen !== open) {
-    lastOthersOpen = open;
-    othersList.classList.toggle("is-open", open);
-    othersList.setAttribute("aria-hidden", open ? "false" : "true");
+    appsTrack.replaceChildren(...appsTabItems);
+    lastAppsTabSelected = -1;
   }
   const count = apps.length;
   const clamped =
     count > 0
       ? Math.max(0, Math.min(count - 1, Number(state.selectedOtherIndex) || 0))
       : 0;
-  if (lastOthersSelected !== clamped) {
-    if (lastOthersSelected >= 0) noteSelectionChange();
-    const previous = othersItems[lastOthersSelected];
+  if (lastAppsTabSelected !== clamped) {
+    if (lastAppsTabSelected >= 0) noteSelectionChange();
+    const previous = appsTabItems[lastAppsTabSelected];
     if (previous) {
       previous.classList.remove("is-selected");
       previous.setAttribute("aria-selected", "false");
     }
-    const current = othersItems[clamped];
+    const current = appsTabItems[clamped];
     if (current) {
       current.classList.add("is-selected");
       current.setAttribute("aria-selected", "true");
     }
-    lastOthersSelected = clamped;
-    if (othersTrack) {
-      othersTrack.style.setProperty("--others-index", String(clamped));
-    }
+    lastAppsTabSelected = clamped;
+    appsTrack.style.setProperty("--apps-index", String(clamped));
   }
 }
-
 function loadInstalledApps() {
   if (!w.apps || typeof w.apps.list !== "function") return;
   Promise.resolve()
@@ -333,7 +319,7 @@ function loadInstalledApps() {
         .map((app) => `${app.id}\u0000${app.name}`)
         .join("\u0001");
       if (latestState) {
-        renderOthers(latestState, Number(latestState.selectedLauncher) || 0);
+        renderInstalledApps(latestState);
       }
     })
     .catch((err) => console.error("webdesk installed apps failed:", err));
@@ -521,7 +507,7 @@ function renderState(state) {
     lastSelectedLauncher = selected;
   }
 
-  renderOthers(state, selected);
+  renderInstalledApps(state);
 
   if (state.status && typeof state.status.battery === "number") {
     const nextBattery = Math.max(

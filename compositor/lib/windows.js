@@ -48,7 +48,6 @@ function compLaunchInstalledApp(index, workspaceIndex) {
   const ws = compState.workspaces[wsIndex];
   if (ws.apps.length >= COMP_MAX_APPS) return false; // ignore extra input
 
-  compState.selectedLauncher = COMP_APP_INDEX.others;
   compState.selectedOtherIndex = compClampOtherIndex(index);
 
   const entry = {
