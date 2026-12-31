@@ -302,15 +302,21 @@ function renderOthers(state, selected) {
       ? Math.max(0, Math.min(count - 1, Number(state.selectedOtherIndex) || 0))
       : 0;
   if (lastOthersSelected !== clamped) {
+    if (lastOthersSelected >= 0) noteSelectionChange();
+    const previous = othersItems[lastOthersSelected];
+    if (previous) {
+      previous.classList.remove("is-selected");
+      previous.setAttribute("aria-selected", "false");
+    }
+    const current = othersItems[clamped];
+    if (current) {
+      current.classList.add("is-selected");
+      current.setAttribute("aria-selected", "true");
+    }
     lastOthersSelected = clamped;
     if (othersTrack) {
       othersTrack.style.setProperty("--others-index", String(clamped));
     }
-    othersItems.forEach((item, index) => {
-      const isSelected = index === clamped;
-      item.classList.toggle("is-selected", isSelected);
-      item.setAttribute("aria-selected", isSelected ? "true" : "false");
-    });
   }
 }
 
@@ -468,8 +474,6 @@ function renderState(state) {
     lastIndicatorActive = active;
   }
 
-  renderOthers(state, selected);
-
   if (activeChanged) {
     if (systemStatus) {
       const nextSlot = slotForOffset(-active);
@@ -489,14 +493,21 @@ function renderState(state) {
   }
 
   if (lastSelectedLauncher !== selected) {
-    dockItems.forEach((item, index) => {
-      const isSelected = index === selected;
-      item.classList.toggle("is-selected", isSelected);
-      if (isSelected) item.setAttribute("aria-current", "true");
-      else item.removeAttribute("aria-current");
-    });
+    noteSelectionChange();
+    const previousItem = dockItems[lastSelectedLauncher];
+    if (previousItem) {
+      previousItem.classList.remove("is-selected");
+      previousItem.removeAttribute("aria-current");
+    }
+    const nextItem = dockItems[selected];
+    if (nextItem) {
+      nextItem.classList.add("is-selected");
+      nextItem.setAttribute("aria-current", "true");
+    }
     lastSelectedLauncher = selected;
   }
+
+  renderOthers(state, selected);
 
   if (state.status && typeof state.status.battery === "number") {
     const nextBattery = Math.max(
@@ -523,8 +534,48 @@ buildWorkspaces();
 loadInstalledApps();
 
 let started = false;
+let pendingEnvelope = null;
+let renderScheduled = false;
+let lastTemplateUpdateAt = -Infinity;
+let lastSelectionChangeAt = -Infinity;
+let rapidSelectionTimer = 0;
+
+function noteSelectionChange() {
+  const now = performance.now();
+  if (now - lastSelectionChangeAt < 150) {
+    compositor.classList.add("is-rapid-selection");
+    if (rapidSelectionTimer) clearTimeout(rapidSelectionTimer);
+    rapidSelectionTimer = window.setTimeout(() => {
+      rapidSelectionTimer = 0;
+      compositor.classList.remove("is-rapid-selection");
+    }, 170);
+  }
+  lastSelectionChangeAt = now;
+}
+
 function startRendering(envelope) {
-  if (envelope && envelope.state) renderState(envelope.state);
+  if (!envelope || !envelope.state) return;
+  const now = performance.now();
+  const rapid = now - lastTemplateUpdateAt < 150;
+  lastTemplateUpdateAt = now;
+  pendingEnvelope = envelope;
+  if (!rapid) {
+    // First change (or after a quiet period): apply immediately for low
+    // latency instead of waiting one extra animation frame.
+    pendingEnvelope = null;
+    renderState(envelope.state);
+    return;
+  }
+  // Rapid template updates: coalesce with WebKit's animation-frame cadence so
+  // transitions retarget on frame boundaries instead of stalling mid-frame.
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    const pending = pendingEnvelope;
+    pendingEnvelope = null;
+    if (pending && pending.state) renderState(pending.state);
+  });
 }
 w.ready
   .then((snapshot) => {

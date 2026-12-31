@@ -817,6 +817,24 @@ body {
   color: var(--ink);
 }
 
+/* During rapid selection snaps titles and shortens the list scroll/fade so
+   repeated key presses stay crisp instead of stacking long transitions. */
+.compositor.is-rapid-selection .dock__title {
+  transition: none;
+}
+
+.compositor.is-rapid-selection .others-list__track {
+  transition-duration: 100ms;
+}
+
+.compositor.is-rapid-selection .others-list {
+  transition: opacity 120ms ease, visibility 0s linear 120ms;
+}
+
+.compositor.is-rapid-selection .others-list.is-open {
+  transition: opacity 120ms ease, visibility 0s linear 0s;
+}
+
 .compositor.is-initializing,
 .compositor.is-initializing * {
   transition: none !important;
