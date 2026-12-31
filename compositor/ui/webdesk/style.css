@@ -37,7 +37,7 @@
   --rail-circle-size: var(--tile-name-size);
   --rail-circle-stroke: 4px;
   --app-row-step: 85.5px;
-  --app-title-left: 156px;
+  --app-title-left: 200px;
   --app-add-duration: 380ms;
   --app-add-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   /* App tiles have no background for now; only the lowercase labels show. */
