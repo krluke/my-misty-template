@@ -14,7 +14,9 @@ const workspacesLayer = document.querySelector(".workspaces");
 const workspaceIndicator = document.querySelector(".workspace-indicator");
 const systemStatus = document.querySelector(".system-status");
 const endLine = document.querySelector(".end-line");
+const dock = document.querySelector(".dock");
 const dockItems = Array.from(document.querySelectorAll(".dock__item"));
+const railCircles = Array.from(document.querySelectorAll(".rail-circle"));
 const othersList = document.getElementById("others-list");
 let installedApps = [];
 let installedAppsKey = "";
@@ -227,6 +229,7 @@ function syncKeyedChildren(container, entries, className, labelClassName, map, a
 let firstRender = true;
 let lastMotionId = 0;
 let lastSelectedLauncher = -1;
+let lastSelectedTab = -1;
 let lastActiveWorkspace = -1;
 let lastFocusMode = null;
 let lastIndicatorActive = -1;
@@ -371,6 +374,17 @@ function renderState(state) {
     Math.min(MAX_WORKSPACES - 1, Number(state.activeWorkspace) || 0),
   );
   const selected = Number(state.selectedLauncher) || 0;
+  const tab = Math.max(
+    0,
+    Math.min(1, Number(state.selectedTab) || 0),
+  );
+  if (lastSelectedTab !== tab) {
+    lastSelectedTab = tab;
+    if (dock) dock.dataset.tab = String(tab);
+    railCircles.forEach((circle, index) => {
+      circle.classList.toggle("is-active", index === tab);
+    });
+  }
   const activeChanged = active !== lastActiveWorkspace;
   const workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
   const animateNew =

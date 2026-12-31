@@ -19,28 +19,33 @@
 
       <span class="rail" aria-hidden="true">
         <span class="rail-circles">
-          <span class="rail-circle"></span>
+          <span class="rail-circle is-active"></span>
           <span class="rail-circle"></span>
         </span>
       </span>
 
       <section class="workspaces" aria-label="Workspaces"></section>
 
-      <nav class="dock" aria-label="Workspace launcher">
-        <ul class="dock__list">
-          <li class="dock__item is-selected" data-app="terminal" aria-current="true">
-            <span class="dock__key">Super+Enter</span>
-            <span class="dock__title">TERMINAL</span>
-          </li>
-          <li class="dock__item" data-app="firefox">
-            <span class="dock__key">Super+F</span>
-            <span class="dock__title">FIREFOX</span>
-          </li>
-          <li class="dock__item" data-app="yazi">
-            <span class="dock__key">Super+E</span>
-            <span class="dock__title">YAZI</span>
-          </li>
-        </ul>
+      <nav class="dock" data-tab="0" aria-label="Workspace launcher">
+        <div class="dock__viewport">
+          <div class="dock__track">
+            <ul class="dock__list dock__page">
+              <li class="dock__item is-selected" data-app="terminal" aria-current="true">
+                <span class="dock__key">Super+Enter</span>
+                <span class="dock__title">TERMINAL</span>
+              </li>
+              <li class="dock__item" data-app="firefox">
+                <span class="dock__key">Super+F</span>
+                <span class="dock__title">FIREFOX</span>
+              </li>
+              <li class="dock__item" data-app="yazi">
+                <span class="dock__key">Super+E</span>
+                <span class="dock__title">YAZI</span>
+              </li>
+            </ul>
+            <ul class="dock__list dock__page" aria-label="Applications page 2"></ul>
+          </div>
+        </div>
       </nav>
 
       <!-- Top-right system status: shown only in MetaView on workspace 1. -->

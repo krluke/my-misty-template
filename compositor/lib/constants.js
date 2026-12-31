@@ -4,6 +4,7 @@ const COMP_DESIGN_WIDTH = 1920;
 const COMP_DESIGN_HEIGHT = 1080;
 const COMP_MAX_WORKSPACES = 9;
 const COMP_MAX_APPS = 2;
+const COMP_APP_TAB_COUNT = 2;
 const COMP_EASING = "cubic-bezier(0.22, 0.8, 0.26, 1)";
 // Keep foot filling its compositor-assigned tile when changing font size
 // (Ctrl+-/+). With resize-keep-grid/resize-by-cells enabled, foot resizes its

@@ -158,6 +158,22 @@ function compHandleIdleKey(code, mods, repeat) {
     return compPass();
   }
 
+  if (
+    code === COMP_KEY.LEFT ||
+    code === COMP_KEY.H ||
+    code === COMP_KEY.RIGHT ||
+    code === COMP_KEY.L
+  ) {
+    if (!repeat) {
+      const direction =
+        code === COMP_KEY.RIGHT || code === COMP_KEY.L ? 1 : -1;
+      if (compSelectTab(compState.selectedTab + direction)) {
+        compPublishState();
+      }
+    }
+    return compConsume(code);
+  }
+
   if (compIsMoveUp(code) || compIsMoveDown(code)) {
     const direction = compIsMoveDown(code) ? 1 : -1;
     if (!repeat) {

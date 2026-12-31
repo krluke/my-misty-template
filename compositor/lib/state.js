@@ -2,6 +2,7 @@
 
 const compState = {
   selectedLauncher: 0,
+  selectedTab: 0,
   activeWorkspace: 0,
   focusMode: false,
   focusedWindowId: null,
@@ -43,6 +44,7 @@ function compNewMotion(kind, durationMs, instant) {
 function compPublicState() {
   return {
     selectedLauncher: compState.selectedLauncher,
+    selectedTab: compState.selectedTab,
     activeWorkspace: compState.activeWorkspace,
     focusMode: compState.focusMode,
     focusedWindowId: compState.focusedWindowId,
@@ -147,6 +149,16 @@ function compClampOtherIndex(index) {
   if (count <= 0) return 0;
   const value = Number.isInteger(index) ? index : 0;
   return Math.max(0, Math.min(count - 1, value));
+}
+
+function compSelectTab(index) {
+  const next = Math.max(
+    0,
+    Math.min(COMP_APP_TAB_COUNT - 1, Number(index) || 0),
+  );
+  if (next === compState.selectedTab) return false;
+  compState.selectedTab = next;
+  return true;
 }
 
 function compSelectOthers(resetToFirst) {
