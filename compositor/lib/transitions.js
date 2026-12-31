@@ -29,6 +29,14 @@ function compInstantTransition() {
 globalThis.__misty_on_transition = (kind, win) => {
   if (!win || typeof win.id !== "number") return null;
 
+  // MetaView never shows real window contents: every window is clipped
+  // offscreen. Animating those invisible windows made the compositor render
+  // extra frames in parallel with the WebKit tile animation and halved the
+  // visible frame rate, so use instant placements until Focus is entered.
+  if (!compState.focusMode) {
+    return compInstantTransition();
+  }
+
   if (kind === "close") {
     return {
       duration: COMP_DURATIONS.close,
@@ -41,15 +49,6 @@ globalThis.__misty_on_transition = (kind, win) => {
     return compInstantTransition();
   }
 
-
-  // On Focus -> MetaView, non-active neighbour windows appear immediately in
-  // their target slots (only the active workspace zooms back).
-  if (!compState.focusMode && compState.motion.kind === "focus-exit") {
-    const ws = compWorkspaceOfWindow(win.id);
-    if (ws !== null && ws !== compState.activeWorkspace) {
-      return compInstantTransition();
-    }
-  }
 
   let duration = COMP_DURATIONS.app;
   if (compState.motion.kind === "workspace") {

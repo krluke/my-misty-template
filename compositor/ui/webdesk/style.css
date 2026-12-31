@@ -575,10 +575,6 @@ body {
   will-change: opacity;
 }
 
-.focus-layer.is-empty {
-  display: none;
-}
-
 .compositor.is-focus-mode .workspace.is-focused .focus-layer {
   opacity: 1;
 }

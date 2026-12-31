@@ -202,9 +202,12 @@ function syncKeyedChildren(container, entries, className, labelClassName, map, a
       container.append(el);
       map.set(key, el);
       if (animateNew) {
+        // Let the initial offscreen position render before removing the class
+        // so the CSS transition starts without a synchronous layout flush.
         el.classList.add("is-entering");
-        void el.offsetWidth;
-        el.classList.remove("is-entering");
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => el.classList.remove("is-entering"));
+        });
       }
     } else {
       el.dataset.app = entry.app;
@@ -242,8 +245,8 @@ const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   focused: null,
   datasetApp: null,
   count: null,
-  appsKey: null,
-  focusEmpty: null,
+  layoutKey: null,
+  focusKey: null,
   offset: null,
 }));
 
@@ -377,10 +380,9 @@ function renderState(state) {
     const isActive = offset === 0;
     const isFocused = focusMode && isActive;
     const datasetApp = apps.length ? apps[apps.length - 1].app : "empty";
-    const appsKey = apps
-      .map((entry) => `${entry.uid}:${entry.app}:${entry.windowId ?? ""}`)
+    const layoutKey = apps
+      .map((entry) => `${entry.uid}:${entry.app}`)
       .join("|");
-    const focusEmpty = apps.every((entry) => entry.windowId != null);
     const cache = lastWorkspaceRender[i];
 
     if (cache.slot !== slot) {
@@ -413,15 +415,9 @@ function renderState(state) {
     }
     if (cache.count !== apps.length) {
       parts.layout.dataset.count = String(apps.length);
-      parts.focusLayer.dataset.count = String(apps.length);
-      parts.focusLayer.dataset.workspace = String(i + 1);
       cache.count = apps.length;
     }
-    if (cache.focusEmpty !== focusEmpty) {
-      parts.focusLayer.classList.toggle("is-empty", focusEmpty);
-      cache.focusEmpty = focusEmpty;
-    }
-    if (cache.appsKey !== appsKey) {
+    if (cache.layoutKey !== layoutKey) {
       syncKeyedChildren(
         parts.layout,
         apps,
@@ -430,20 +426,37 @@ function renderState(state) {
         tileMaps[i],
         animateNew,
       );
-      syncKeyedChildren(
-        parts.focusLayer,
-        apps,
-        "app-screen",
-        "app-screen__name",
-        screenMaps[i],
-        animateNew,
-      );
-      for (const entry of apps) {
-        const screen = screenMaps[i].get(String(entry.uid));
-        if (!screen) continue;
-        screen.classList.toggle("is-real", entry.windowId != null);
+      cache.layoutKey = layoutKey;
+    }
+    // Only build/animate the Focus placeholder layer when it is actually
+    // visible; doing it for MetaView additions caused hidden transitions,
+    // forced layouts and display toggles during the visible tile animation.
+    if (focusMode && isFocused) {
+      if (parts.focusLayer.dataset.count !== String(apps.length)) {
+        parts.focusLayer.dataset.count = String(apps.length);
       }
-      cache.appsKey = appsKey;
+      if (parts.focusLayer.dataset.workspace !== String(i + 1)) {
+        parts.focusLayer.dataset.workspace = String(i + 1);
+      }
+      const focusKey = apps
+        .map((entry) => `${entry.uid}:${entry.app}:${entry.windowId ?? ""}`)
+        .join("|");
+      if (cache.focusKey !== focusKey) {
+        syncKeyedChildren(
+          parts.focusLayer,
+          apps,
+          "app-screen",
+          "app-screen__name",
+          screenMaps[i],
+          animateNew,
+        );
+        for (const entry of apps) {
+          const screen = screenMaps[i].get(String(entry.uid));
+          if (!screen) continue;
+          screen.classList.toggle("is-real", entry.windowId != null);
+        }
+        cache.focusKey = focusKey;
+      }
     }
   }
 
