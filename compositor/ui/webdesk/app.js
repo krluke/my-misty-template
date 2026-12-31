@@ -232,6 +232,144 @@ let lastSelectedLauncher = -1;
 let lastSelectedTab = -1;
 let lastActiveWorkspace = -1;
 let lastFocusMode = null;
+const FOCUS_ZOOM_EASE = [0.22, 0.8, 0.26, 1];
+const FOCUS_CHROME_EASE = [0.25, 0.1, 0.25, 1];
+const FOCUS_CONTENT_DURATION = 380;
+const FOCUS_CHROME_DURATION = 220;
+const focusAnim = {
+  raf: 0,
+  start: 0,
+  zoomFrom: 0,
+  contentFrom: 0,
+  chromeFrom: 0,
+  zoomTarget: 0,
+  contentTarget: 0,
+  chromeTarget: 0,
+  zoomDuration: 0,
+  zoom: 0,
+  content: 0,
+  chrome: 0,
+  active: false,
+};
+
+function makeCubicBezier(x1, y1, x2, y2) {
+  const ax = 3 * x1 - 3 * x2 + 1;
+  const bx = 3 * x2 - 6 * x1;
+  const cx = 3 * x1;
+  const ay = 3 * y1 - 3 * y2 + 1;
+  const by = 3 * y2 - 6 * y1;
+  const cy = 3 * y1;
+  const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+  return (t) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 24; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (sampleX(mid) < t) lo = mid;
+      else hi = mid;
+    }
+    return sampleY((lo + hi) / 2);
+  };
+}
+const focusZoomEase = makeCubicBezier(...FOCUS_ZOOM_EASE);
+const focusChromeEase = makeCubicBezier(...FOCUS_CHROME_EASE);
+const reducedMotionQuery =
+  typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+
+function applyFocusAnimVars(zoom, content, chrome) {
+  compositor.style.setProperty("--focus-zoom", String(zoom));
+  compositor.style.setProperty("--focus-content", String(content));
+  compositor.style.setProperty("--meta-chrome", String(chrome));
+}
+
+function clearFocusAnimState() {
+  compositor.classList.remove("is-focus-animating", "is-focus-exiting");
+  compositor.style.removeProperty("--focus-zoom");
+  compositor.style.removeProperty("--focus-content");
+  compositor.style.removeProperty("--meta-chrome");
+}
+
+function stopFocusAnim() {
+  if (focusAnim.raf) cancelAnimationFrame(focusAnim.raf);
+  focusAnim.raf = 0;
+  focusAnim.active = false;
+  focusAnim.zoom = 0;
+  focusAnim.content = 0;
+  focusAnim.chrome = 1;
+  clearFocusAnimState();
+}
+
+function startFocusAnim(entering) {
+  const reduced = !!(reducedMotionQuery && reducedMotionQuery.matches);
+  const prev = focusAnim.active
+    ? {
+        zoom: focusAnim.zoom,
+        content: focusAnim.content,
+        chrome: focusAnim.chrome,
+      }
+    : entering
+      ? { zoom: 0, content: 0, chrome: 1 }
+      : { zoom: 1, content: 1, chrome: 0 };
+  if (focusAnim.raf) cancelAnimationFrame(focusAnim.raf);
+  focusAnim.raf = 0;
+  focusAnim.active = false;
+  if (reduced) {
+    clearFocusAnimState();
+    return;
+  }
+  focusAnim.start = performance.now();
+  focusAnim.zoomFrom = prev.zoom;
+  focusAnim.contentFrom = prev.content;
+  focusAnim.chromeFrom = prev.chrome;
+  focusAnim.zoomTarget = entering ? 1 : 0;
+  focusAnim.contentTarget = entering ? 1 : 0;
+  focusAnim.chromeTarget = entering ? 0 : 1;
+  focusAnim.zoomDuration = entering ? 380 : 420;
+  focusAnim.zoom = prev.zoom;
+  focusAnim.content = prev.content;
+  focusAnim.chrome = prev.chrome;
+  focusAnim.active = true;
+  compositor.classList.add("is-focus-animating");
+  compositor.classList.toggle("is-focus-exiting", !entering);
+  applyFocusAnimVars(prev.zoom, prev.content, prev.chrome);
+  const step = (now) => {
+    if (!focusAnim.active) return;
+    const elapsed = Math.max(0, now - focusAnim.start);
+    const zoomT = Math.min(1, elapsed / focusAnim.zoomDuration);
+    const contentT = Math.min(1, elapsed / FOCUS_CONTENT_DURATION);
+    const chromeT = Math.min(1, elapsed / FOCUS_CHROME_DURATION);
+    const zE = focusZoomEase(zoomT);
+    const z = focusAnim.zoomFrom + (focusAnim.zoomTarget - focusAnim.zoomFrom) * zE;
+    const cE = focusZoomEase(contentT);
+    const c =
+      focusAnim.contentFrom +
+      (focusAnim.contentTarget - focusAnim.contentFrom) * cE;
+    const hE = focusChromeEase(chromeT);
+    const h =
+      focusAnim.chromeFrom +
+      (focusAnim.chromeTarget - focusAnim.chromeFrom) * hE;
+    focusAnim.zoom = z;
+    focusAnim.content = c;
+    focusAnim.chrome = h;
+    applyFocusAnimVars(z, c, h);
+    if (zoomT >= 1 && contentT >= 1 && chromeT >= 1) {
+      focusAnim.raf = 0;
+      focusAnim.active = false;
+      focusAnim.zoom = focusAnim.zoomTarget;
+      focusAnim.content = focusAnim.contentTarget;
+      focusAnim.chrome = focusAnim.chromeTarget;
+      clearFocusAnimState();
+      return;
+    }
+    focusAnim.raf = requestAnimationFrame(step);
+  };
+  focusAnim.raf = requestAnimationFrame(step);
+}
 let lastIndicatorActive = -1;
 let lastSystemSlot = null;
 let lastEndLineSlot = null;
@@ -351,7 +489,11 @@ function renderState(state) {
 
   const focusMode = state.focusMode === true || state.focusMode === "focus";
   if (lastFocusMode !== focusMode) {
+    const hadFocusMode = lastFocusMode !== null;
+    const entering = focusMode;
     compositor.classList.toggle("is-focus-mode", focusMode);
+    if (hadFocusMode) startFocusAnim(entering);
+    else stopFocusAnim();
     lastFocusMode = focusMode;
   }
 

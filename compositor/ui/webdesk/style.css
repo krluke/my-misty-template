@@ -829,6 +829,61 @@ body {
   transition-duration: 110ms;
 }
 
+/* JS-driven Focus transition (see app.js). CSS transitions on the zoom/fade
+   properties are disabled while this class is present; each animation frame
+   updates the custom properties below. Letting WebKit's compositor transitions
+   finish these fades/transform flashed stale layers for a few frames at the
+   end, which was visible after returning to MetaView. */
+.compositor.is-focus-animating .workspace,
+.compositor.is-focus-animating .workspace__layout,
+.compositor.is-focus-animating .workspace__number,
+.compositor.is-focus-animating .focus-layer,
+.compositor.is-focus-animating .clock,
+.compositor.is-focus-animating .dock,
+.compositor.is-focus-animating .rail,
+.compositor.is-focus-animating .system-status,
+.compositor.is-focus-animating .end-line,
+.compositor.is-focus-animating .workspace-indicator {
+  transition: none !important;
+}
+
+.compositor.is-focus-animating .workspace.is-active {
+  transform:
+    translate(
+      calc(-1145px * var(--focus-zoom, 0)),
+      calc(-213px * var(--focus-zoom, 0))
+    )
+    scale(
+      calc(1 + 1.5363276 * var(--focus-zoom, 0)),
+      calc(1 + 1.5352113 * var(--focus-zoom, 0))
+    );
+}
+
+.compositor.is-focus-animating .workspace.is-active .workspace__layout {
+  opacity: calc(1 - var(--focus-content, 0));
+}
+
+.compositor.is-focus-animating .workspace.is-active .focus-layer {
+  opacity: var(--focus-content, 0);
+}
+
+.compositor.is-focus-animating.is-focus-exiting .workspace.is-active .workspace__number {
+  opacity: calc(1 - var(--focus-content, 0));
+}
+
+.compositor.is-focus-animating .clock,
+.compositor.is-focus-animating .dock,
+.compositor.is-focus-animating .rail,
+.compositor.is-focus-animating .system-status,
+.compositor.is-focus-animating .end-line,
+.compositor.is-focus-animating .workspace:not(.is-active) {
+  opacity: var(--meta-chrome, 0);
+}
+
+.compositor.is-focus-animating .workspace-indicator {
+  opacity: calc(1 - var(--meta-chrome, 0));
+}
+
 .compositor.is-initializing,
 .compositor.is-initializing * {
   transition: none !important;
