@@ -736,7 +736,7 @@ body {
 /* During rapid selection snaps titles and shortens the list scroll/fade so
    repeated key presses stay crisp instead of stacking long transitions. */
 .compositor.is-rapid-selection .dock__title {
-  transition: none;
+  transition-duration: 110ms;
 }
 
 .compositor.is-initializing,
