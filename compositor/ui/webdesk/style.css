@@ -33,6 +33,9 @@
   --meta-workspace-height: 426px;
   /* Left vertical rule and the top-right status bar share this width. */
   --rail-width: 24px;
+  --rail-circle-gap: 12px;
+  --rail-circle-size: var(--tile-name-size);
+  --rail-circle-stroke: 4px;
   --app-add-duration: 380ms;
   --app-add-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   /* App tiles have no background for now; only the lowercase labels show. */
@@ -156,6 +159,26 @@ body {
   height: 830px;
   background: var(--ink);
   transition: opacity 220ms ease;
+}
+
+/* Two hollow circles beside the bottom end of the left rail. */
+.rail-circles {
+  position: absolute;
+  left: calc(100% + var(--rail-circle-gap));
+  bottom: 0;
+  display: flex;
+  gap: var(--rail-circle-gap);
+  pointer-events: none;
+}
+
+.rail-circle {
+  display: block;
+  width: var(--rail-circle-size);
+  height: var(--rail-circle-size);
+  border: var(--rail-circle-stroke) solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  box-sizing: border-box;
 }
 
 /* ── Workspaces ─────────────────────────────────────────────────── */
