@@ -445,8 +445,15 @@ function compExitFocus() {
   compNewMotion("focus-exit", COMP_DURATIONS.focus, false);
   compScheduleSettle(COMP_DURATIONS.focus, { fullClip: true });
   compPublishState();
-  Misty.relayout();
   Misty.blur();
+  // Let WebKit paint the first exit frame before the focused window is
+  // clipped away in MetaView; otherwise a full-screen black frame shows.
+  const exitMotionId = compState.motion.id;
+  Misty.sleep(35).then(() => {
+    if (!compState.focusMode && compState.motion.id === exitMotionId) {
+      Misty.relayout();
+    }
+  });
 }
 
 function compSwitchWorkspace(nextIndex, instant) {

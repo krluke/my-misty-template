@@ -131,17 +131,14 @@ function compScheduleSettle(durationMs, opts) {
   if (!options.fullClip && !options.workspaceSettle) return;
   Misty.sleep(durationMs + 80).then(() => {
     if (token !== compState.nextSettleToken) return;
-    let changed = false;
-    if (compState.fullClipMotion) {
-      compState.fullClipMotion = false;
-      changed = true;
-    }
+    // These flags only affect the ongoing transition. Re-running relayout
+    // here used to force an extra full redraw after the animation settled;
+    // avoid it to prevent a late one-frame flash.
+    if (compState.fullClipMotion) compState.fullClipMotion = false;
     if (compState.workspaceSettling) {
       compState.workspaceSettling = false;
       compState.mappedOffscreen.clear();
-      changed = true;
     }
-    if (changed) Misty.relayout();
   });
 }
 
