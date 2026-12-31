@@ -29,27 +29,20 @@ function compConsume(code) {
 }
 
 function compLauncherFlatCount() {
-  const count = compState.installedApps.length;
-  return 3 + (count > 0 ? count : 1);
+  // The Others row is temporarily removed from the launcher; only the three
+  // direct app rows are navigable until it is placed in its new location.
+  return 3;
 }
 
 function compCurrentLauncherFlatIndex() {
-  if (compState.selectedLauncher === COMP_APP_INDEX.others) {
-    const count = compState.installedApps.length;
-    return 3 + (count > 0 ? compClampOtherIndex(compState.selectedOtherIndex) : 0);
-  }
-  return compState.selectedLauncher;
+  const index = Number(compState.selectedLauncher);
+  return Number.isInteger(index) ? Math.max(0, Math.min(2, index)) : 0;
 }
 
 function compSelectLauncherFlatIndex(index) {
-  if (index < 3) {
-    compState.selectedLauncher = index;
-    compState.selectedOtherIndex = 0;
-    return;
-  }
-  compState.selectedLauncher = COMP_APP_INDEX.others;
-  const count = compState.installedApps.length;
-  compState.selectedOtherIndex = count > 0 ? compClampOtherIndex(index - 3) : 0;
+  const clamped = Math.max(0, Math.min(2, Number(index) || 0));
+  compState.selectedLauncher = clamped;
+  compState.selectedOtherIndex = 0;
 }
 
 function compHandleIdleKey(code, mods, repeat) {
@@ -103,15 +96,8 @@ function compHandleIdleKey(code, mods, repeat) {
 
   if (code === COMP_KEY.ENTER) {
     if (!repeat) {
-      if (compState.selectedLauncher === COMP_APP_INDEX.others) {
-        compLaunchInstalledApp(
-          compState.selectedOtherIndex,
-          compState.activeWorkspace,
-        );
-      } else {
-        const selected = COMP_APP_SPECS[compState.selectedLauncher];
-        if (selected) compLaunchApp(selected.id, compState.activeWorkspace);
-      }
+      const selected = COMP_APP_SPECS[compCurrentLauncherFlatIndex()];
+      if (selected) compLaunchApp(selected.id, compState.activeWorkspace);
     }
     return compConsume(code);
   }

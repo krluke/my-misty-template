@@ -48,11 +48,6 @@
   --focus-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   --focus-screen-color: #171717;
   --focus-name-size: 25.24px; /* local px; ~64px after the 2.536× zoom */
-  /* Others submenu: installed apps under the Others launcher row. */
-  --others-left: 430px;
-  --others-top: 574px;
-  --others-name-size: 64px;
-  --others-row-height: 68px;
 }
 
 *,
@@ -701,9 +696,7 @@ body {
   .end-line,
   .clock,
   .rail,
-  .dock,
-  .others-list,
-  .others-list__track {
+  .dock {
     transition: none;
   }
 }
@@ -740,99 +733,10 @@ body {
   top: 384px;
 }
 
-.dock__item[data-app="others"] .dock__key {
-  left: 215.25px;
-  top: 471.5px;
-}
-
-.dock__item[data-app="others"] .dock__title {
-  left: 366px;
-  top: 466px;
-}
-
-/* ── Others installed-application list ───────────────────────────── */
-
-/*
- * Selecting Others expands all installed .desktop applications beneath it.
- * Every row shares the same left x. The selected row is pinned to the top
- * slot just below Others; moving down/up translates the track vertically so
- * only the app names scroll while the selection slot stays fixed.
- */
-.others-list {
-  position: absolute;
-  left: var(--others-left);
-  top: var(--others-top);
-  width: calc(var(--meta-workspace-left) - var(--others-left) - 12px);
-  height: calc(1080px - var(--others-top) - 24px);
-  overflow: hidden;
-  contain: layout paint style;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 220ms ease,
-    visibility 0s linear 220ms;
-}
-
-.others-list.is-open {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity 220ms ease,
-    visibility 0s linear 0s;
-}
-
-.others-list__track {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  transform: translateY(
-    calc(var(--others-index, 0) * var(--others-row-height) * -1)
-  );
-  transition: transform var(--selection-duration) var(--selection-ease);
-  will-change: transform;
-}
-
-.others-list__item {
-  height: var(--others-row-height);
-  display: flex;
-  align-items: center;
-}
-
-.others-list__name {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  margin: 0;
-  padding: 0;
-  font-family: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
-  font-size: var(--others-name-size);
-  font-weight: 900;
-  font-stretch: 100%;
-  line-height: 1;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-
 /* During rapid selection snaps titles and shortens the list scroll/fade so
    repeated key presses stay crisp instead of stacking long transitions. */
 .compositor.is-rapid-selection .dock__title {
   transition: none;
-}
-
-.compositor.is-rapid-selection .others-list__track {
-  transition-duration: 100ms;
-}
-
-.compositor.is-rapid-selection .others-list {
-  transition: opacity 120ms ease, visibility 0s linear 120ms;
-}
-
-.compositor.is-rapid-selection .others-list.is-open {
-  transition: opacity 120ms ease, visibility 0s linear 0s;
 }
 
 .compositor.is-initializing,

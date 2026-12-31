@@ -108,5 +108,4 @@ const COMP_APP_ENTER_CODES = {
   36: "terminal",
   41: "firefox",
   26: "yazi",
-  40: "others",
 };

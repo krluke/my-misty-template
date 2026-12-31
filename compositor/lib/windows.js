@@ -528,9 +528,9 @@ function compOnTemplateEvent(ev) {
   const action = payload.action;
   if (action === "select") {
     const index = Number(payload.index);
-    if (Number.isInteger(index) && index >= 0 && index < COMP_APP_SPECS.length) {
-      if (index === COMP_APP_INDEX.others) compSelectOthers(true);
-      else compState.selectedLauncher = index;
+    if (Number.isInteger(index) && index >= 0 && index < 3) {
+      compState.selectedLauncher = index;
+      compState.selectedOtherIndex = 0;
       compPublishState();
     }
   } else if (action === "add") {
