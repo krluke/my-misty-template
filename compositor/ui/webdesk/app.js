@@ -25,6 +25,7 @@ const clockDay = document.querySelector(".clock__day");
 const clockDate = document.querySelector(".clock__date");
 
 const MAX_WORKSPACES = 9;
+const WORKSPACE_SLOT_STEP = 434;
 const WEEKDAYS = [
   "SUNDAY",
   "MONDAY",
@@ -243,6 +244,7 @@ const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   count: null,
   appsKey: null,
   focusEmpty: null,
+  offset: null,
 }));
 
 function normalizeInstalledApps(apps) {
@@ -384,6 +386,16 @@ function renderState(state) {
     if (cache.slot !== slot) {
       parts.workspace.dataset.slot = slot;
       cache.slot = slot;
+    }
+    // Use the continuous offset rather than the clamped slot name so every
+    // workspace shifts by exactly one slot on any active change. This keeps
+    // spacing uniform even when rapid input jumps multiple workspaces at once.
+    if (cache.offset !== offset) {
+      parts.workspace.style.setProperty(
+        "--ws-y",
+        `${offset * WORKSPACE_SLOT_STEP}px`,
+      );
+      cache.offset = offset;
     }
     if (cache.active !== isActive) {
       parts.workspace.classList.toggle("is-active", isActive);

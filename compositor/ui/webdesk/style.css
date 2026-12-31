@@ -187,7 +187,9 @@ body {
   overflow: hidden;
   contain: layout paint style;
   background: var(--ink);
-  transform: translate(0, 0);
+  --ws-x: 0px;
+  --ws-y: 0px;
+  transform: translate(var(--ws-x), var(--ws-y));
   transform-origin: 0 0;
   transition:
     transform var(--workspace-duration) var(--workspace-ease),
@@ -195,25 +197,9 @@ body {
   will-change: transform;
 }
 
+/* The workspace directly above is shifted 2px left as before. */
 .workspace[data-slot="top"] {
-  transform: translate(-2px, -434px);
-}
-
-.workspace[data-slot="middle"] {
-  transform: translate(0, 0);
-}
-
-.workspace[data-slot="bottom"] {
-  transform: translate(0, 434px);
-}
-
-/* Further neighbours wait completely outside the 1080px-tall canvas. */
-.workspace[data-slot="above"] {
-  transform: translate(0, -868px);
-}
-
-.workspace[data-slot="below"] {
-  transform: translate(0, 868px);
+  --ws-x: -2px;
 }
 
 /* Creation-order number, shown in white at the far right of each workspace. */
