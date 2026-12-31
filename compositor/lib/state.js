@@ -47,10 +47,6 @@ function compPublicState() {
     focusMode: compState.focusMode,
     focusedWindowId: compState.focusedWindowId,
     selectedOtherIndex: compState.selectedOtherIndex,
-    installedApps: compState.installedApps.map((app) => ({
-      id: app.id,
-      name: app.name,
-    })),
     motion: {
       id: compState.motion.id,
       kind: compState.motion.kind,

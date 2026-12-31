@@ -16,6 +16,9 @@ const systemStatus = document.querySelector(".system-status");
 const endLine = document.querySelector(".end-line");
 const dockItems = Array.from(document.querySelectorAll(".dock__item"));
 const othersList = document.getElementById("others-list");
+let installedApps = [];
+let installedAppsKey = "";
+let latestState = null;
 const clockTime = document.querySelector(".clock__time");
 const clockYear = document.querySelector(".clock__year");
 const clockDay = document.querySelector(".clock__day");
@@ -41,15 +44,24 @@ fitToViewport();
 window.addEventListener("resize", fitToViewport, { passive: true });
 
 // Clock
+function setClockText(element, text) {
+  if (element && element.textContent !== text) element.textContent = text;
+}
+
 function updateClock() {
   const now = new Date();
-  if (clockTime) clockTime.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  if (clockYear) clockYear.textContent = String(now.getFullYear());
-  if (clockDay) clockDay.textContent = WEEKDAYS[now.getDay()];
-  if (clockDate) clockDate.textContent = `${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+  setClockText(clockTime, `${pad(now.getHours())}:${pad(now.getMinutes())}`);
+  setClockText(clockYear, String(now.getFullYear()));
+  setClockText(clockDay, WEEKDAYS[now.getDay()]);
+  setClockText(clockDate, `${pad(now.getMonth() + 1)}/${pad(now.getDate())}`);
+  // Only the minute is displayed; avoid a 1 Hz idle repaint/commit.
+  const delay = Math.max(
+    1000,
+    60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50,
+  );
+  window.setTimeout(updateClock, delay);
 }
 updateClock();
-window.setInterval(updateClock, 1000);
 
 // Status meters (Sound / Battery)
 const STATUS_INK = {
@@ -230,16 +242,31 @@ const lastWorkspaceRender = Array.from({ length: MAX_WORKSPACES }, () => ({
   datasetApp: null,
   count: null,
   appsKey: null,
+  focusEmpty: null,
 }));
+
+function normalizeInstalledApps(apps) {
+  return (Array.isArray(apps) ? apps : [])
+    .filter(
+      (app) =>
+        app &&
+        typeof app.id === "string" &&
+        typeof app.name === "string" &&
+        app.name.trim().length > 0,
+    )
+    .map((app) => ({ id: app.id, name: app.name.trim() }))
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
+        a.id.localeCompare(b.id),
+    );
+}
 
 function renderOthers(state, selected) {
   if (!othersList) return;
-  const apps = Array.isArray(state.installedApps) ? state.installedApps : [];
-  const key = apps
-    .map((app) => `${app.id || ""}\u0000${app.name || ""}`)
-    .join("\u0001");
-  if (lastOthersAppsKey !== key) {
-    lastOthersAppsKey = key;
+  const apps = installedApps;
+  if (lastOthersAppsKey !== installedAppsKey) {
+    lastOthersAppsKey = installedAppsKey;
     othersTrack = document.createElement("div");
     othersTrack.className = "others-list__track";
     othersItems = apps.map((app, index) => {
@@ -282,6 +309,22 @@ function renderOthers(state, selected) {
   }
 }
 
+function loadInstalledApps() {
+  if (!w.apps || typeof w.apps.list !== "function") return;
+  Promise.resolve()
+    .then(() => w.apps.list())
+    .then((apps) => {
+      installedApps = normalizeInstalledApps(apps);
+      installedAppsKey = installedApps
+        .map((app) => `${app.id}\u0000${app.name}`)
+        .join("\u0001");
+      if (latestState) {
+        renderOthers(latestState, Number(latestState.selectedLauncher) || 0);
+      }
+    })
+    .catch((err) => console.error("webdesk installed apps failed:", err));
+}
+
 function updateSystemStatus(force) {
   if (
     !force &&
@@ -297,6 +340,7 @@ function updateSystemStatus(force) {
 
 function renderState(state) {
   if (!state) return;
+  latestState = state;
   const motion = state.motion || {};
   const wasFirstRender = firstRender;
   if (wasFirstRender) compositor.classList.add("is-initializing");
@@ -334,6 +378,7 @@ function renderState(state) {
     const appsKey = apps
       .map((entry) => `${entry.uid}:${entry.app}:${entry.windowId ?? ""}`)
       .join("|");
+    const focusEmpty = apps.every((entry) => entry.windowId != null);
     const cache = lastWorkspaceRender[i];
 
     if (cache.slot !== slot) {
@@ -359,6 +404,10 @@ function renderState(state) {
       parts.focusLayer.dataset.count = String(apps.length);
       parts.focusLayer.dataset.workspace = String(i + 1);
       cache.count = apps.length;
+    }
+    if (cache.focusEmpty !== focusEmpty) {
+      parts.focusLayer.classList.toggle("is-empty", focusEmpty);
+      cache.focusEmpty = focusEmpty;
     }
     if (cache.appsKey !== appsKey) {
       syncKeyedChildren(
@@ -446,6 +495,7 @@ function renderState(state) {
 }
 
 buildWorkspaces();
+loadInstalledApps();
 
 let started = false;
 function startRendering(envelope) {

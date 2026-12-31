@@ -21,7 +21,7 @@
       "height": 0,
       "keyboard": "none",
       "visible": true,
-      "capabilities": ["template", "stats", "providers"]
+      "capabilities": ["template", "stats", "providers", "apps"]
     }
   ]
 }
