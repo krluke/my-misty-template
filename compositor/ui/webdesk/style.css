@@ -324,25 +324,37 @@ body {
   color: var(--tile-name-color);
 }
 
-/* Decorative white silhouette bottom-right, overlapping the lower workspace. */
+/* Decorative white silhouettes bottom-right, overlapping the lower workspace.
+   MetaView shows Marisa; Focus shows the Mini-Hakkero in the same corner. */
 .meta-art {
   position: absolute;
   right: var(--meta-workspace-right);
   bottom: 24px;
-  z-index: 2;
+  z-index: 25;
   width: 450px;
   height: auto;
   pointer-events: none;
   user-select: none;
-  opacity: 1;
   /* Invert the backdrop: white over black workspace panels, black over
      white paper/gaps (and fully black when no workspace sits behind it). */
   mix-blend-mode: difference;
   transition: opacity 220ms ease;
 }
 
-.compositor.is-focus-mode .meta-art {
+.meta-art--marisa {
+  opacity: 1;
+}
+
+.meta-art--hakkero {
   opacity: 0;
+}
+
+.compositor.is-focus-mode .meta-art--marisa {
+  opacity: 0;
+}
+
+.compositor.is-focus-mode .meta-art--hakkero {
+  opacity: 1;
 }
 
 /* ── System status (top-right, MetaView on workspace 1) ─────────── */
@@ -947,9 +959,16 @@ body {
 .compositor.is-focus-animating .rail,
 .compositor.is-focus-animating .system-status,
 .compositor.is-focus-animating .end-line,
-.compositor.is-focus-animating .meta-art,
 .compositor.is-focus-animating .workspace:not(.is-active) {
   opacity: var(--meta-chrome, 0);
+}
+
+.compositor.is-focus-animating .meta-art--marisa {
+  opacity: var(--meta-chrome, 0);
+}
+
+.compositor.is-focus-animating .meta-art--hakkero {
+  opacity: calc(1 - var(--meta-chrome, 0));
 }
 
 .compositor.is-focus-animating .workspace-indicator {
