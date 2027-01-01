@@ -74,6 +74,9 @@ function compLaunchInstalledApp(index, workspaceIndex) {
 
   compNewMotion("app-add", COMP_DURATIONS.app, false);
   compPublishState();
+  // Reserve the new app slot immediately so an already-visible window obeys
+  // the 2-app split layout even while the new process is still starting.
+  Misty.relayout();
   if (app.id === "foot") {
     compInvokeLaunch({
       launch: () => Misty.spawn(`foot ${COMP_FOOT_OPTS}`),
@@ -137,6 +140,9 @@ function compLaunchApp(appId, workspaceIndex) {
 
   compNewMotion("app-add", COMP_DURATIONS.app, false);
   compPublishState();
+  // Reserve the pending slot now; waiting for window-opened would keep an
+  // existing single window full-screen while a slow app is still launching.
+  Misty.relayout();
 
   compInvokeLaunch({
     launch: () => {
