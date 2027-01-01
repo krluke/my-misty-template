@@ -335,6 +335,9 @@ body {
   pointer-events: none;
   user-select: none;
   opacity: 1;
+  /* Invert the backdrop: white over black workspace panels, black over
+     white paper/gaps (and fully black when no workspace sits behind it). */
+  mix-blend-mode: difference;
   transition: opacity 220ms ease;
 }
 
