@@ -53,6 +53,7 @@ Misty.on("window-opened", compOnWindowOpened);
 Misty.on("window-updated", compOnWindowUpdated);
 Misty.on("window-closed", compOnWindowClosed);
 Misty.on("window-focused", compOnWindowFocused);
+Misty.on("window-transition-done", compOnWindowTransitionDone);
 Misty.on("template-event", compOnTemplateEvent);
 
 compAdoptExistingWindows();

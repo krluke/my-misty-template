@@ -1,6 +1,6 @@
 // Per-window transition overrides using Misty Core's transition extensions.
 
-function compOutputLocalPoint(x, y) {
+function compOutputLocalInfo(x, y) {
   if (typeof Misty.outputs === "function") {
     const outs = Misty.outputs() || [];
     for (const out of outs) {
@@ -9,11 +9,22 @@ function compOutputLocalPoint(x, y) {
       const ow = Number(out.w) || 0;
       const oh = Number(out.h) || 0;
       if (x >= ox && y >= oy && x < ox + ow && y < oy + oh) {
-        return { x: x - ox, y: y - oy };
+        return { x: x - ox, y: y - oy, w: ow, h: oh };
       }
     }
   }
-  return { x, y };
+  const fallback = typeof Misty.output === "function" ? Misty.output() : null;
+  return {
+    x,
+    y,
+    w: Number(fallback && fallback.w) || COMP_DESIGN_WIDTH,
+    h: Number(fallback && fallback.h) || COMP_DESIGN_HEIGHT,
+  };
+}
+
+function compOutputLocalPoint(x, y) {
+  const local = compOutputLocalInfo(x, y);
+  return { x: local.x, y: local.y };
 }
 
 function compInstantTransition() {
@@ -49,6 +60,39 @@ globalThis.__misty_on_transition = (kind, win) => {
     return compInstantTransition();
   }
 
+  if (
+    compState.motion.kind === "focus-switch" &&
+    compState.focusSwitch &&
+    compState.focusSwitch.token === compState.motion.id
+  ) {
+    const focusSwitch = compState.focusSwitch;
+    const duration = focusSwitch.durationMs;
+    const base = {
+      duration,
+      easing: COMP_EASING,
+      fade: false,
+      slide: true,
+      resize: compState.focusMode ? "defer" : "immediate",
+    };
+    if (
+      focusSwitch.incomingIds.has(win.id) &&
+      !focusSwitch.skipFromIds.has(win.id)
+    ) {
+      const local = compOutputLocalInfo(win.x, win.y);
+      const w = Math.max(1, Number(win.w) || 1);
+      const h = Math.max(1, Number(win.h) || 1);
+      return {
+        ...base,
+        from: {
+          x: local.x,
+          y: local.y + focusSwitch.direction * local.h,
+          w,
+          h,
+        },
+      };
+    }
+    return base;
+  }
 
   let duration = COMP_DURATIONS.app;
   if (compState.motion.kind === "workspace") {
@@ -95,16 +139,36 @@ globalThis.__misty_on_transition = (kind, win) => {
 globalThis.__misty_on_decoration = (win) => {
   if (!win || typeof win.id !== "number" || !compState.focusMode) return null;
   const assignment = compState.windowMap[win.id];
-  if (!assignment || assignment.workspace !== compState.activeWorkspace) {
+  if (!assignment) return null;
+  const focusSwitch =
+    compState.focusSwitch &&
+    compState.focusSwitch.token === compState.motion.id
+      ? compState.focusSwitch
+      : null;
+  const outgoing =
+    !!focusSwitch && assignment.workspace === focusSwitch.fromWorkspace;
+  if (assignment.workspace !== compState.activeWorkspace && !outgoing) {
     return null;
   }
-  const selected = compState.focusedWindowId === win.id || win.active === true;
+  const selected = outgoing
+    ? focusSwitch.fromFocusedWindowId === win.id
+    : compState.focusedWindowId === win.id || win.active === true;
   const color = selected ? "#ffffff" : "#8c8c8c";
+  let border = `border:4px solid ${color};`;
+  if (outgoing && focusSwitch) {
+    // The outgoing window stops with only a 2px output overlap so Smithay
+    // keeps rendering it during the slide. Omit the border on that trailing
+    // edge so no 4px frame sliver lingers at the screen edge before cleanup.
+    border =
+      focusSwitch.direction > 0
+        ? `border:4px solid ${color};border-bottom:0;`
+        : `border:4px solid ${color};border-top:0;`;
+  }
   return {
     html:
       `<style>html,body{margin:0;padding:0;background:transparent}` +
       `.focus-frame{position:absolute;inset:0;box-sizing:border-box;` +
-      `border:4px solid ${color};background:transparent}</style>` +
+      `${border}background:transparent}</style>` +
       `<div class="focus-frame"></div>`,
     inset: 4,
     input: false,

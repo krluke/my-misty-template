@@ -134,6 +134,7 @@ const compState = {
   activeWorkspace: 0,
   focusMode: false,
   focusedWindowId: null,
+  focusSwitch: null,
   selectedOtherIndex: 0,
   installedApps: [],
   launcherFavorites: [],

@@ -459,6 +459,7 @@ function compFocusActiveWindow() {
 function compEnterFocus() {
   if (compState.focusMode) return;
   compState.focusMode = true;
+  compState.focusSwitch = null;
   const last = compLastWindowEntry(compState.activeWorkspace);
   compState.focusedWindowId = last ? last.windowId : null;
   compNewMotion("focus-enter", COMP_DURATIONS.focus, false);
@@ -472,6 +473,7 @@ function compEnterFocus() {
 function compExitFocus() {
   if (!compState.focusMode) return;
   compState.focusMode = false;
+  compState.focusSwitch = null;
   compState.focusedWindowId = null;
   compNewMotion("focus-exit", COMP_DURATIONS.focus, false);
   compScheduleSettle(COMP_DURATIONS.focus, { fullClip: true });
@@ -487,6 +489,19 @@ function compExitFocus() {
   });
 }
 
+function compOnWindowTransitionDone(ev) {
+  const active = compState.focusSwitch;
+  if (!active || !ev || typeof ev.id !== "number") return;
+  if (!active.pendingDone || !active.pendingDone.has(ev.id)) return;
+  active.pendingDone.delete(ev.id);
+  if (active.pendingDone.size > 0) return;
+  if (!compState.focusMode || compState.activeWorkspace !== active.toWorkspace) {
+    return;
+  }
+  compState.focusSwitch = null;
+  Misty.relayout();
+}
+
 function compSwitchWorkspace(nextIndex, instant) {
   if (
     !Number.isInteger(nextIndex) ||
@@ -498,17 +513,64 @@ function compSwitchWorkspace(nextIndex, instant) {
   }
   const previous = compState.activeWorkspace;
   if (compState.focusMode) {
+    const prevSwitch =
+      compState.focusSwitch &&
+      compState.focusSwitch.token === compState.motion.id
+        ? compState.focusSwitch
+        : null;
+    const direction = nextIndex > previous ? 1 : -1;
+    const previousFocusedWindowId = compState.focusedWindowId;
+    const outgoingIds = new Set();
+    const incomingIds = new Set();
+    const previousWs = compState.workspaces[previous];
+    if (previousWs) {
+      for (const entry of previousWs.apps) {
+        if (entry.windowId != null) outgoingIds.add(entry.windowId);
+      }
+    }
+    const nextWs = compState.workspaces[nextIndex];
+    if (nextWs) {
+      for (const entry of nextWs.apps) {
+        if (entry.windowId != null) incomingIds.add(entry.windowId);
+      }
+    }
     compState.activeWorkspace = nextIndex;
     compState.mappedOffscreen.clear();
     compState.workspaceSettling = false;
     compState.fullClipMotion = false;
     const last = compLastWindowEntry(nextIndex);
     compState.focusedWindowId = last ? last.windowId : null;
-    compNewMotion("focus-switch", 0, true);
+    const duration = COMP_DURATIONS.focusSwitch;
+    compNewMotion("focus-switch", duration, false);
+    const token = compState.motion.id;
+    compState.focusSwitch = {
+      token,
+      fromWorkspace: previous,
+      toWorkspace: nextIndex,
+      direction,
+      durationMs: duration,
+      fromFocusedWindowId: previousFocusedWindowId,
+      outgoingIds,
+      incomingIds,
+      pendingDone: new Set([...outgoingIds, ...incomingIds]),
+      // Reversing direction mid-animation: windows already sliding out from
+      // the previous workspace are currently visible, so let core continue
+      // from their current animated position instead of jumping offscreen.
+      skipFromIds: prevSwitch ? prevSwitch.outgoingIds : new Set(),
+    };
     compPublishState();
     Misty.relayout();
     if (last) Misty.focus(last.windowId);
     else Misty.blur();
+    // Fallback cleanup in case no window transition completion event arrives
+    // (e.g. both workspaces are empty).
+    Misty.sleep(duration + 200).then(() => {
+      const active = compState.focusSwitch;
+      if (!active || active.token !== token) return;
+      if (!compState.focusMode || compState.activeWorkspace !== nextIndex) return;
+      compState.focusSwitch = null;
+      Misty.relayout();
+    });
     return true;
   }
 

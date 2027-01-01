@@ -99,6 +99,11 @@ globalThis.__misty_on_layout = (windows, output) => {
     const offset = wsIndex - compState.activeWorkspace;
 
     if (compState.focusMode) {
+      const focusSwitch =
+        compState.focusSwitch &&
+        compState.focusSwitch.token === compState.motion.id
+          ? compState.focusSwitch
+          : null;
       if (wsIndex === compState.activeWorkspace) {
         const focusRect = COMP_GEO.focusRect(frame, entryIndex, count);
         const placement = compVisiblePlacement(
@@ -107,6 +112,40 @@ globalThis.__misty_on_layout = (windows, output) => {
           COMP_GEO.screenRect(frame),
           outputName,
           true,
+        );
+        placement.id = win.id;
+        placements.push(placement);
+      } else if (focusSwitch && wsIndex === focusSwitch.fromWorkspace) {
+        // Outgoing workspace: slide the whole focus view out of the screen
+        // while the new active workspace slides in from the opposite side.
+        // Keep a 2px overlap with the output so Smithay keeps the window
+        // associated with this output while its animated position is drawn;
+        // the clip inset hides that final sliver before the cleanup relayout.
+        const focusRect = COMP_GEO.focusRect(frame, entryIndex, count);
+        const outgoingY =
+          focusSwitch.direction > 0
+            ? (2 - frame.oy) / frame.scale - focusRect.h
+            : (frame.oh - 2 - frame.oy) / frame.scale;
+        const outgoingRect = {
+          x: focusRect.x,
+          y: outgoingY,
+          w: focusRect.w,
+          h: focusRect.h,
+        };
+        const screen = COMP_GEO.screenRect(frame);
+        const clipInset = 8;
+        const outgoingClip = {
+          x: screen.x,
+          y: screen.y + clipInset,
+          w: screen.w,
+          h: screen.h - clipInset * 2,
+        };
+        const placement = compVisiblePlacement(
+          frame,
+          outgoingRect,
+          outgoingClip,
+          outputName,
+          false,
         );
         placement.id = win.id;
         placements.push(placement);
