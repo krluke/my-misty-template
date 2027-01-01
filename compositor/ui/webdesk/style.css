@@ -890,9 +890,16 @@ body {
   top: 384px;
 }
 
-/* During rapid selection snaps titles and shortens the list scroll/fade so
-   repeated key presses stay crisp instead of stacking long transitions. */
-.compositor.is-rapid-selection .dock__title,
+/* Launcher selection feedback is intentionally immediate: a 280ms transform
+   transition made each key press visibly trail the input and kept WebKit
+   committing full layer frames. Keep list scrolling animated, but snap the
+   selected title shift on the same frame. */
+.dock__item .dock__title,
+.app-entry .dock__title {
+  transition: none;
+}
+
+/* Keep list scrolling/fade compact during rapid selection. */
 .compositor.is-rapid-selection .apps-track {
   transition-duration: 110ms;
 }
