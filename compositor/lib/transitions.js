@@ -60,6 +60,19 @@ globalThis.__misty_on_transition = (kind, win) => {
     return compInstantTransition();
   }
 
+  // Splitting / merging Focus apps changes existing windows' widths.
+  // Interpolating size while showing the old client buffer squashes or
+  // stretches the content (and leaves decoration borders behind). Snap the
+  // geometry and let the client reflow immediately instead; opening/closing
+  // windows still keep their own slide/fade animations.
+  if (
+    kind === "zoom" &&
+    (compState.motion.kind === "app-add" ||
+      compState.motion.kind === "app-remove")
+  ) {
+    return compInstantTransition();
+  }
+
   if (
     compState.motion.kind === "focus-switch" &&
     compState.focusSwitch &&
@@ -72,7 +85,11 @@ globalThis.__misty_on_transition = (kind, win) => {
       easing: COMP_EASING,
       fade: false,
       slide: true,
-      resize: compState.focusMode ? "defer" : "immediate",
+      // Incoming workspace windows may have a different split width than
+      // before. Reconfigure immediately instead of deferring to the end of
+      // the slide, which would stretch the old buffer for the whole motion.
+      resize:
+        compState.focusMode && kind !== "zoom" ? "defer" : "immediate",
     };
     if (
       focusSwitch.incomingIds.has(win.id) &&
