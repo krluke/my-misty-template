@@ -1,5 +1,133 @@
 // Template state (source of truth shared with the WebDesk UI).
 
+function compEscapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Misty.spawn splits argv on whitespace while honoring double quotes.
+function compQuoteArgv(parts) {
+  return parts
+    .map((part) => {
+      const value = String(part);
+      if (!/[\s"]/.test(value)) return value;
+      return `"${value.replace(/"/g, "")}"`;
+    })
+    .join(" ");
+}
+
+function compFavoriteSlug(text, fallback) {
+  const slug = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || fallback;
+}
+
+function compNormalizeFavoriteEntry(raw, index, usedIds) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const appIdRaw = raw.appId ?? raw.app;
+  const appId =
+    typeof appIdRaw === "string" && appIdRaw.trim()
+      ? appIdRaw.trim()
+      : null;
+  const launchRaw = raw.launch ?? raw.command;
+  let launch = null;
+  if (Array.isArray(launchRaw)) {
+    const parts = launchRaw
+      .map((part) =>
+        typeof part === "string" || typeof part === "number"
+          ? String(part)
+          : "",
+      )
+      .filter((part) => part.length > 0);
+    if (parts.length > 0) launch = compQuoteArgv(parts);
+  } else if (typeof launchRaw === "string" && launchRaw.trim()) {
+    launch = launchRaw.trim();
+  }
+  if (!appId && !launch) return null;
+  const labelRaw = raw.label ?? raw.name ?? raw.title;
+  let label =
+    typeof labelRaw === "string" && labelRaw.trim() ? labelRaw.trim() : "";
+  if (!label) label = appId || compExecutableName(launch) || "";
+  if (!label) label = `Favorite ${index + 1}`;
+  label = label.slice(0, 64);
+
+  const matchRaw = raw.match;
+  let matchSource =
+    typeof matchRaw === "string" && matchRaw.trim()
+      ? matchRaw.trim()
+      : typeof matchRaw === "number"
+        ? String(matchRaw)
+        : "";
+  if (!matchSource) {
+    const candidates = [];
+    if (appId) candidates.push(appId);
+    if (label) candidates.push(label);
+    if (!appId && !label && launch) {
+      const exec = compExecutableName(launch);
+      if (exec) candidates.push(exec);
+    }
+    matchSource = candidates.map(compEscapeRegExp).join("|") || label;
+  }
+  let match;
+  try {
+    match = new RegExp(matchSource, "i");
+  } catch (_err) {
+    matchSource = compEscapeRegExp(matchSource);
+    match = new RegExp(matchSource, "i");
+  }
+
+  const idSource = raw.id ?? raw.key ?? appId ?? label;
+  let id = compFavoriteSlug(idSource, `favorite-${index + 1}`);
+  if (usedIds.has(id)) {
+    let suffix = 2;
+    while (usedIds.has(`${id}-${suffix}`)) suffix += 1;
+    id = `${id}-${suffix}`;
+  }
+  usedIds.add(id);
+  return {
+    id,
+    label,
+    tileName: label.toLowerCase(),
+    appId,
+    launch,
+    launchCmd: launch ? compExecutableName(launch) : "",
+    matchSource,
+    match,
+  };
+}
+
+function compNormalizeLauncherFavorites(rawList) {
+  const usedIds = new Set();
+  const result = [];
+  const list = Array.isArray(rawList) ? rawList : [];
+  for (let i = 0; i < list.length && result.length < COMP_MAX_FAVORITES; i += 1) {
+    const favorite = compNormalizeFavoriteEntry(list[i], i, usedIds);
+    if (favorite) result.push(favorite);
+  }
+  if (result.length > 0) return result;
+  const defaults = [];
+  usedIds.clear();
+  for (let i = 0; i < COMP_DEFAULT_LAUNCHER_FAVORITES.length; i += 1) {
+    const favorite = compNormalizeFavoriteEntry(
+      COMP_DEFAULT_LAUNCHER_FAVORITES[i],
+      i,
+      usedIds,
+    );
+    if (favorite && defaults.length < COMP_MAX_FAVORITES) defaults.push(favorite);
+  }
+  return defaults;
+}
+
+function compLauncherFavoritesSignature(favorites) {
+  return favorites
+    .map((fav) =>
+      [fav.id, fav.label, fav.appId || "", fav.launch || "", fav.matchSource].join("\u0000"),
+    )
+    .join("\u0001");
+}
+
 const compState = {
   selectedLauncher: 0,
   selectedTab: 0,
@@ -8,6 +136,8 @@ const compState = {
   focusedWindowId: null,
   selectedOtherIndex: 0,
   installedApps: [],
+  launcherFavorites: [],
+  launcherFavoritesSignature: "",
   workspaces: Array.from({ length: COMP_MAX_WORKSPACES }, () => ({ apps: [] })),
   windowMap: {},
   closingWindows: {},
@@ -29,6 +159,13 @@ const compState = {
   fullClipMotion: false,
 };
 
+compState.launcherFavorites = compNormalizeLauncherFavorites(
+  COMP_DEFAULT_LAUNCHER_FAVORITES,
+);
+compState.launcherFavoritesSignature = compLauncherFavoritesSignature(
+  compState.launcherFavorites,
+);
+
 function compNewMotion(kind, durationMs, instant) {
   compState.nextMotionId += 1;
   compState.motion = {
@@ -45,6 +182,10 @@ function compPublicState() {
   return {
     selectedLauncher: compState.selectedLauncher,
     selectedTab: compState.selectedTab,
+    launcherFavorites: compState.launcherFavorites.map((favorite) => ({
+      id: favorite.id,
+      label: favorite.label,
+    })),
     activeWorkspace: compState.activeWorkspace,
     focusMode: compState.focusMode,
     focusedWindowId: compState.focusedWindowId,
@@ -144,6 +285,39 @@ function compScheduleSettle(durationMs, opts) {
   });
 }
 
+function compClampLauncherIndex(index) {
+  const count = compState.launcherFavorites.length;
+  if (count <= 0) return 0;
+  const value = Number.isInteger(index) ? index : 0;
+  return Math.max(0, Math.min(count - 1, value));
+}
+
+function compApplyLauncherConfig(payload) {
+  let rawList = null;
+  if (Array.isArray(payload)) {
+    rawList = payload;
+  } else if (
+    payload &&
+    typeof payload === "object" &&
+    Array.isArray(payload.favorites)
+  ) {
+    rawList = payload.favorites;
+  }
+  const favorites = compNormalizeLauncherFavorites(rawList || []);
+  const signature = compLauncherFavoritesSignature(favorites);
+  if (signature === compState.launcherFavoritesSignature) return;
+  compState.launcherFavorites = favorites;
+  compState.launcherFavoritesSignature = signature;
+  compState.selectedLauncher = compClampLauncherIndex(
+    compState.selectedLauncher,
+  );
+  compPublishState();
+  Misty.log(
+    "info",
+    `compositor favorites updated: ${favorites.map((f) => f.label).join(", ")}`,
+  );
+}
+
 function compClampOtherIndex(index) {
   const count = compState.installedApps.length;
   if (count <= 0) return 0;
@@ -159,13 +333,6 @@ function compSelectTab(index) {
   if (next === compState.selectedTab) return false;
   compState.selectedTab = next;
   return true;
-}
-
-function compSelectOthers(resetToFirst) {
-  compState.selectedLauncher = COMP_APP_INDEX.others;
-  compState.selectedOtherIndex = resetToFirst
-    ? 0
-    : compClampOtherIndex(compState.selectedOtherIndex);
 }
 
 function compLoadInstalledApps() {

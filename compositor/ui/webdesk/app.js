@@ -15,12 +15,14 @@ const workspaceIndicator = document.querySelector(".workspace-indicator");
 const systemStatus = document.querySelector(".system-status");
 const endLine = document.querySelector(".end-line");
 const dock = document.querySelector(".dock");
-const dockItems = Array.from(document.querySelectorAll(".dock__item"));
+const favoritesList = document.getElementById("launcher-favorites");
+let dockItems = Array.from(document.querySelectorAll(".dock__item"));
 const railCircles = Array.from(document.querySelectorAll(".rail-circle"));
 const appsTrack = document.querySelector(".apps-track");
 let installedApps = [];
 let installedAppsKey = "";
 let latestState = null;
+let lastLauncherConfigKey = null;
 const clockTime = document.querySelector(".clock__time");
 const clockYear = document.querySelector(".clock__year");
 const clockDay = document.querySelector(".clock__day");
@@ -146,6 +148,21 @@ function parseSoundProvider(providers) {
   return /\[MUTED\]/i.test(entry.value) ? 0 : pct;
 }
 
+function applyLauncherConfig(providers) {
+  const entry = providers && providers.launcher_config;
+  if (!entry || entry.status !== "ok") return;
+  const value = entry.value;
+  if (!value || typeof value !== "object") return;
+  const key = JSON.stringify(value);
+  if (key === lastLauncherConfigKey) return;
+  lastLauncherConfigKey = key;
+  if (w.template && typeof w.template.command === "function") {
+    Promise.resolve(w.template.command("launcher.config", value)).catch((err) =>
+      console.warn("webdesk launcher config failed:", err),
+    );
+  }
+}
+
 // Workspace DOM
 const workspaceElements = [];
 const tileMaps = [];
@@ -265,6 +282,7 @@ function syncKeyedChildren(container, entries, className, labelClassName, map, a
 let firstRender = true;
 let lastMotionId = 0;
 let lastSelectedLauncher = -1;
+let lastFavoritesKey = null;
 let lastSelectedTab = -1;
 let lastActiveWorkspace = -1;
 let lastFocusMode = null;
@@ -442,6 +460,49 @@ function normalizeInstalledApps(apps) {
     );
 }
 
+function renderLauncherFavorites(favorites) {
+  if (!favoritesList || !Array.isArray(favorites)) return;
+  const key = favorites
+    .map((fav) => `${fav.id || ""}\u0000${fav.label || ""}`)
+    .join("\u0001");
+  if (key === lastFavoritesKey) return;
+  lastFavoritesKey = key;
+  const existing = Array.from(favoritesList.querySelectorAll(".dock__item"));
+  const items = [];
+  favorites.forEach((favorite, index) => {
+    let item = existing[index];
+    if (!item) {
+      item = document.createElement("li");
+      item.className = "dock__item";
+      const title = document.createElement("span");
+      title.className = "dock__title";
+      item.append(title);
+      favoritesList.append(item);
+    }
+    item.style.display = "";
+    item.dataset.row = String(index);
+    item.dataset.app = String(favorite.id || "");
+    item.classList.remove("is-selected");
+    item.removeAttribute("aria-current");
+    let title = item.querySelector(".dock__title");
+    if (!title) {
+      title = document.createElement("span");
+      title.className = "dock__title";
+      item.append(title);
+    }
+    const nextLabel = String(favorite.label || favorite.id || "");
+    if (title.textContent !== nextLabel) title.textContent = nextLabel;
+    items.push(item);
+  });
+  for (let i = favorites.length; i < existing.length; i += 1) {
+    existing[i].style.display = "none";
+    existing[i].classList.remove("is-selected");
+    existing[i].removeAttribute("aria-current");
+  }
+  dockItems = items;
+  lastSelectedLauncher = -1;
+}
+
 function renderInstalledApps(state) {
   if (!appsTrack) return;
   const apps = installedApps;
@@ -537,7 +598,11 @@ function renderState(state) {
     0,
     Math.min(MAX_WORKSPACES - 1, Number(state.activeWorkspace) || 0),
   );
-  const selected = Number(state.selectedLauncher) || 0;
+  renderLauncherFavorites(state.launcherFavorites);
+  const selected = Math.max(
+    0,
+    Math.min(Math.max(0, dockItems.length - 1), Number(state.selectedLauncher) || 0),
+  );
   const tab = Math.max(
     0,
     Math.min(1, Number(state.selectedTab) || 0),
@@ -761,13 +826,15 @@ w.ready
       started = true;
       if (snapshot && snapshot.template) startRendering(snapshot.template);
     }
-    const parsed = parseSoundProvider(w.providers && w.providers.snapshot
+    const providers = w.providers && w.providers.snapshot
       ? w.providers.snapshot()
-      : null);
+      : (snapshot && snapshot.providers) || null;
+    const parsed = parseSoundProvider(providers);
     if (parsed !== null) {
       soundLevel = parsed;
       updateSystemStatus(false);
     }
+    applyLauncherConfig(providers);
   })
   .catch((err) => console.error("webdesk ready failed:", err));
 
@@ -781,6 +848,7 @@ w.onProviders((providers) => {
     soundLevel = parsed;
     updateSystemStatus(false);
   }
+  applyLauncherConfig(providers);
 });
 
 if (surfaceId === "desk" && w.stats) {

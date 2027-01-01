@@ -1,0 +1,22 @@
+{
+  "favorites": [
+    {
+      "id": "alacritty",
+      "label": "ALACRITTY",
+      "appId": "Alacritty",
+      "match": "Alacritty"
+    },
+    {
+      "id": "firefox",
+      "label": "FIREFOX",
+      "appId": "firefox",
+      "match": "firefox"
+    },
+    {
+      "id": "yazi",
+      "label": "YAZI",
+      "launch": ["alacritty", "-e", "yazi"],
+      "match": "yazi"
+    }
+  ]
+}

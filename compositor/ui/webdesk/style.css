@@ -814,6 +814,7 @@ body {
   );
   overflow: hidden;
   text-overflow: ellipsis;
+  text-transform: uppercase;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -838,17 +839,17 @@ body {
 }
 
 /* Launcher rows: titles share one left edge across both tabs. */
-.dock__item[data-app="terminal"] .dock__title {
+.dock__item[data-row="0"] .dock__title {
   left: var(--app-title-left);
   top: 213.5px;
 }
 
-.dock__item[data-app="firefox"] .dock__title {
+.dock__item[data-row="1"] .dock__title {
   left: var(--app-title-left);
   top: 299px;
 }
 
-.dock__item[data-app="yazi"] .dock__title {
+.dock__item[data-row="2"] .dock__title {
   left: var(--app-title-left);
   top: 384px;
 }

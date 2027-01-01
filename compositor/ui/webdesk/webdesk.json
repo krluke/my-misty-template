@@ -8,6 +8,18 @@
       "command": ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
       "intervalMs": 1000,
       "timeoutMs": 1000
+    },
+    {
+      "id": "launcher_config",
+      "kind": "command",
+      "format": "json",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "cat \"${XDG_CONFIG_HOME:-$HOME/.config}/misty/compositor/launcher.json\" 2>/dev/null || printf '{}'"
+      ],
+      "intervalMs": 1000,
+      "timeoutMs": 1000
     }
   ],
   "surfaces": [

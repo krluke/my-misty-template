@@ -34,15 +34,14 @@ function compConsume(code) {
 
 function compLauncherFlatCount() {
   if (compState.selectedTab === 1) return compState.installedApps.length;
-  return 3;
+  return compState.launcherFavorites.length;
 }
 
 function compCurrentLauncherFlatIndex() {
   if (compState.selectedTab === 1) {
     return compClampOtherIndex(compState.selectedOtherIndex);
   }
-  const index = Number(compState.selectedLauncher);
-  return Number.isInteger(index) ? Math.max(0, Math.min(2, index)) : 0;
+  return compClampLauncherIndex(Number(compState.selectedLauncher));
 }
 
 function compSelectLauncherFlatIndex(index) {
@@ -50,8 +49,7 @@ function compSelectLauncherFlatIndex(index) {
     compState.selectedOtherIndex = compClampOtherIndex(index);
     return;
   }
-  const clamped = Math.max(0, Math.min(2, Number(index) || 0));
-  compState.selectedLauncher = clamped;
+  compState.selectedLauncher = compClampLauncherIndex(Number(index) || 0);
 }
 
 function compMoveLauncher(direction) {
@@ -152,9 +150,9 @@ function compHandleIdleKey(code, mods, repeat) {
       if (!repeat) compEnterFocus();
       return compConsume(code);
     }
-    const appId = COMP_APP_ENTER_CODES[code];
-    if (appId) {
-      if (!repeat) compLaunchApp(appId, compState.activeWorkspace);
+    const slot = COMP_FAVORITE_SHORTCUT_SLOTS[code];
+    if (slot !== undefined) {
+      if (!repeat) compLaunchFavorite(slot, compState.activeWorkspace);
       return compConsume(code);
     }
     return compPass();
@@ -198,8 +196,10 @@ function compHandleIdleKey(code, mods, repeat) {
           compState.activeWorkspace,
         );
       } else {
-        const selected = COMP_APP_SPECS[compCurrentLauncherFlatIndex()];
-        if (selected) compLaunchApp(selected.id, compState.activeWorkspace);
+        compLaunchFavorite(
+          compCurrentLauncherFlatIndex(),
+          compState.activeWorkspace,
+        );
       }
     }
     return compConsume(code);
@@ -241,9 +241,9 @@ function compHandleFocusKey(code, mods, repeat) {
       if (!repeat) compExitFocus();
       return compConsume(code);
     }
-    const appId = COMP_APP_ENTER_CODES[code];
-    if (appId) {
-      if (!repeat) compLaunchApp(appId, compState.activeWorkspace);
+    const slot = COMP_FAVORITE_SHORTCUT_SLOTS[code];
+    if (slot !== undefined) {
+      if (!repeat) compLaunchFavorite(slot, compState.activeWorkspace);
       return compConsume(code);
     }
   }

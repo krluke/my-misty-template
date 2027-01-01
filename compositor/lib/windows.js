@@ -85,13 +85,22 @@ function compLaunchInstalledApp(index, workspaceIndex) {
   return true;
 }
 
+function compFavoriteById(favoriteId) {
+  const id = String(favoriteId || "");
+  return compState.launcherFavorites.find((fav) => fav.id === id) || null;
+}
+
+function compLaunchFavorite(index, workspaceIndex) {
+  const favorite = Number.isInteger(index)
+    ? compState.launcherFavorites[index]
+    : null;
+  if (!favorite) return false;
+  return compLaunchApp(favorite.id, workspaceIndex);
+}
+
 function compLaunchApp(appId, workspaceIndex) {
-  if (!COMP_APP_BY_ID[appId]) return false;
-  if (appId === "others") {
-    compSelectOthers(true);
-    compPublishState();
-    return true;
-  }
+  const favorite = compFavoriteById(appId);
+  if (!favorite) return false;
   const wsIndex = Number.isInteger(workspaceIndex)
     ? workspaceIndex
     : compState.activeWorkspace;
@@ -99,14 +108,16 @@ function compLaunchApp(appId, workspaceIndex) {
   const ws = compState.workspaces[wsIndex];
   if (ws.apps.length >= COMP_MAX_APPS) return false; // ignore extra input
 
-  const launcherIndex = COMP_APP_INDEX[appId];
-  if (typeof launcherIndex === "number") {
+  const launcherIndex = compState.launcherFavorites.findIndex(
+    (fav) => fav.id === favorite.id,
+  );
+  if (launcherIndex >= 0) {
     compState.selectedLauncher = launcherIndex;
   }
 
   const entry = {
     uid: compState.nextUid,
-    app: appId,
+    app: favorite.tileName,
     windowId: null,
     pending: true,
   };
@@ -119,32 +130,43 @@ function compLaunchApp(appId, workspaceIndex) {
     token,
     entryUid: entry.uid,
     workspace: wsIndex,
-    app: appId,
+    app: favorite.id,
+    favoriteId: favorite.id,
     startedAt: Date.now(),
   });
 
   compNewMotion("app-add", COMP_DURATIONS.app, false);
   compPublishState();
 
-  const spec = COMP_APP_BY_ID[appId];
-  compInvokeLaunch(spec);
+  compInvokeLaunch({
+    launch: () => {
+      if (favorite.launch) return Misty.spawn(favorite.launch);
+      if (favorite.appId) return Misty.apps.launch(favorite.appId);
+      return Promise.resolve(false);
+    },
+  });
   compSchedulePendingExpiry(token, entry);
 
   return true;
 }
 
-function compGuessAppForWindow(appId, cmd, title) {
+function compGuessFavoriteForWindow(appId, cmd, title) {
   // Match appId/title before the executable name: foot-hosted apps (Yazi)
   // share cmd "foot" with Terminal but announce their real appId later.
   const labels = `${appId || ""} ${title || ""}`;
-  for (const spec of COMP_APP_SPECS) {
-    if (spec.match.test(labels)) return spec.id;
+  for (const favorite of compState.launcherFavorites) {
+    if (favorite.match.test(labels)) return favorite;
   }
   const cmdText = cmd || "";
-  for (const spec of COMP_APP_SPECS) {
-    if (spec.match.test(cmdText)) return spec.id;
+  for (const favorite of compState.launcherFavorites) {
+    if (favorite.match.test(cmdText)) return favorite;
   }
-  return "others";
+  return null;
+}
+
+function compGuessAppForWindow(appId, cmd, title) {
+  const favorite = compGuessFavoriteForWindow(appId, cmd, title);
+  return favorite ? favorite.tileName : "others";
 }
 
 function compAttachPendingEntry(pending, ev) {
@@ -166,8 +188,8 @@ function compAttachPendingWindow(ev) {
   for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
     const pending = compState.pendingLaunches[i];
     if (pending.installed) continue;
-    const spec = COMP_APP_BY_ID[pending.app];
-    if (spec && spec.match.test(text)) {
+    const favorite = compFavoriteById(pending.favoriteId || pending.app);
+    if (favorite && favorite.match.test(text)) {
       const attached = compAttachPendingEntry(pending, ev);
       compState.pendingLaunches.splice(i, 1);
       if (attached) return attached;
@@ -196,8 +218,8 @@ function compAttachPendingWindow(ev) {
   for (let i = 0; i < compState.pendingLaunches.length; i += 1) {
     const pending = compState.pendingLaunches[i];
     if (pending.installed) continue;
-    const spec = COMP_APP_BY_ID[pending.app];
-    if (spec && spec.launchCmd && cmd === spec.launchCmd) {
+    const favorite = compFavoriteById(pending.favoriteId || pending.app);
+    if (favorite && favorite.launchCmd && cmd === favorite.launchCmd) {
       const attached = compAttachPendingEntry(pending, ev);
       compState.pendingLaunches.splice(i, 1);
       if (attached) return attached;
@@ -532,12 +554,21 @@ function compAdoptExistingWindows() {
 }
 
 function compOnTemplateEvent(ev) {
-  if (!ev || ev.name !== "ui.action") return;
+  if (!ev) return;
+  if (ev.name === "launcher.config") {
+    compApplyLauncherConfig(ev.payload);
+    return;
+  }
+  if (ev.name !== "ui.action") return;
   const payload = ev.payload || {};
   const action = payload.action;
   if (action === "select") {
     const index = Number(payload.index);
-    if (Number.isInteger(index) && index >= 0 && index < 3) {
+    if (
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < compState.launcherFavorites.length
+    ) {
       compState.selectedLauncher = index;
       compState.selectedOtherIndex = 0;
       compPublishState();

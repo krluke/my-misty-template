@@ -38,16 +38,29 @@ webdesk-host
 | `compositor/ui/webdesk/index.html` / `style.css` / `app.js` | Template state を描画する WebDesk UI |
 | `compositor/ui/webdesk/sdk.js` | misty-webdesk SDK のコピー |
 
-### アプリ起動
+### アプリ起動とタブ1のお気に入り設定
 
-`compositor/lib/constants.js` の `COMP_APP_SPECS` を編集します。
+タブ1（お気に入り）は、ユーザー設定ファイル **`~/.config/misty/compositor/launcher.json`** でカスタマイズできます。ファイルが無い場合や不正な場合は、`compositor/lib/constants.js` の `COMP_DEFAULT_LAUNCHER_FAVORITES`（TERMINAL / FIREFOX / YAZI）にフォールバックします。サンプルは `compositor/launcher.example.json` です。
 
-| アプリ | 起動 |
-| --- | --- |
-| Terminal | `foot -o resize-by-cells=no -o resize-keep-grid=no` |
-| Firefox | `Misty.apps.launch("firefox")` |
-| Yazi | `foot --app-id=yazi -o resize-by-cells=no -o resize-keep-grid=no yazi` で端末内起動 |
-| Others | `Super+D` で展開するインストール済みアプリ一覧。上下でスクロール選択し `Enter` でアクティブ WS に追加 |
+```json
+{
+  "favorites": [
+    { "id": "alacritty", "label": "ALACRITTY", "appId": "Alacritty", "match": "Alacritty" },
+    { "id": "firefox", "label": "FIREFOX", "appId": "firefox", "match": "firefox" },
+    { "id": "yazi", "label": "YAZI", "launch": ["alacritty", "-e", "yazi"], "match": "yazi" }
+  ]
+}
+```
+
+- `label`: タブ1に表示する名前（大文字表示）
+- `appId`: デスクトップアプリID（`Misty.apps.launch()` で起動）
+- `launch`: 任意のコマンド文字列、または引数配列（`Misty.spawn()` で起動）。`appId` とどちらか一方を指定
+- `match`: 起動したウィンドウをこの項目として扱うための正規表現（省略時は `appId` / `label` から自動生成）
+- `id`: 内部識別子（省略時は自動生成）
+- 最大3件。4件目以降は無視されます。
+- `webdesk.json` の `launcher_config` provider が1秒ごとに読み込み、変更を保存するとテンプレート再起動なしでタブ1が更新されます。
+- `Super+Enter` / `Super+F` / `Super+E` はタブ1の1〜3行目に対応します。
+- タブ2は従来どおりインストール済みアプリ一覧を自動表示します（`Enter` で起動）。
 
 1 ワークスペース最大 2 アプリです。上限を超える追加入力は無視されます。
 

@@ -22,48 +22,33 @@ const COMP_DURATIONS = {
   launcher: 280,
 };
 
-const COMP_APP_SPECS = [
+// Default launcher favorites (tab 1). Users can override these without
+// touching code by creating ~/.config/misty/compositor/launcher.json; see
+// launcher.example.json and compApplyLauncherConfig() in state.js.
+const COMP_MAX_FAVORITES = 3;
+const COMP_DEFAULT_LAUNCHER_FAVORITES = [
   {
     id: "terminal",
-    title: "Terminal",
-    key: "enter",
-    match: /foot|alacritty|kitty|wezterm|terminal/i,
-    launch: () => Misty.spawn(`foot ${COMP_FOOT_OPTS}`),
+    label: "TERMINAL",
+    launch: `foot ${COMP_FOOT_OPTS}`,
+    match: "foot|alacritty|kitty|wezterm|terminal",
   },
   {
     id: "firefox",
-    title: "Firefox",
-    key: "f",
-    match: /firefox/i,
-    launch: () => Misty.apps.launch("firefox"),
+    label: "FIREFOX",
+    appId: "firefox",
+    match: "firefox",
   },
   {
     id: "yazi",
-    title: "Yazi",
-    key: "e",
-    match: /yazi/i,
+    label: "YAZI",
     // The initial window-opened event only carries cmd ("foot"); appId/title
-    // arrive later via window-updated. Use launchCmd as a fallback to attach
-    // the pending Yazi tile to its foot-hosted window.
-    launchCmd: "foot",
-    launch: () => Misty.spawn(`foot --app-id=yazi ${COMP_FOOT_OPTS} yazi`),
-  },
-  {
-    id: "others",
-    title: "Others",
-    key: "d",
-    match: /fuzzel|wofi|rofi|launcher/i,
-    // Selecting Others expands the installed-application list in the
-    // MetaView launcher; individual apps are launched via Misty.apps.launch.
+    // arrive later via window-updated. The launchCmd fallback attaches the
+    // pending Yazi tile to its foot-hosted window.
+    launch: `foot --app-id=yazi ${COMP_FOOT_OPTS} yazi`,
+    match: "yazi",
   },
 ];
-
-const COMP_APP_BY_ID = {};
-const COMP_APP_INDEX = {};
-COMP_APP_SPECS.forEach((spec, index) => {
-  COMP_APP_BY_ID[spec.id] = spec;
-  COMP_APP_INDEX[spec.id] = index;
-});
 
 // XKB keycodes (evdev + 8).
 const COMP_KEY = {
@@ -108,8 +93,10 @@ const COMP_DIGIT_CODES = {
   81: 9,
 };
 
-const COMP_APP_ENTER_CODES = {
-  36: "terminal",
-  41: "firefox",
-  26: "yazi",
+// Super+Enter / Super+F / Super+E launch favorites by row position so the
+// shortcuts keep matching the visible tab 1 rows after reordering.
+const COMP_FAVORITE_SHORTCUT_SLOTS = {
+  36: 0,
+  41: 1,
+  26: 2,
 };
