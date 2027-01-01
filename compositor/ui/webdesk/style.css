@@ -34,6 +34,7 @@
   --meta-workspace-top: 213px;
   --meta-workspace-width: 757px;
   --meta-workspace-height: 426px;
+  --meta-workspace-right: 18px;
   /* Left vertical rule and the top-right status bar share this width. */
   --rail-width: 24px;
   --rail-circle-gap: 12px;
@@ -321,6 +322,24 @@ body {
   line-height: 1;
   white-space: nowrap;
   color: var(--tile-name-color);
+}
+
+/* Decorative white silhouette bottom-right, overlapping the lower workspace. */
+.meta-art {
+  position: absolute;
+  right: var(--meta-workspace-right);
+  bottom: 24px;
+  z-index: 2;
+  width: 450px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+.compositor.is-focus-mode .meta-art {
+  opacity: 0;
 }
 
 /* ── System status (top-right, MetaView on workspace 1) ─────────── */
@@ -829,6 +848,7 @@ body {
   .workspace-indicator__dot,
   .system-status,
   .end-line,
+  .meta-art,
   .clock,
   .rail,
   .dock,
@@ -875,7 +895,8 @@ body {
 .compositor.is-focus-animating .rail,
 .compositor.is-focus-animating .system-status,
 .compositor.is-focus-animating .end-line,
-.compositor.is-focus-animating .workspace-indicator {
+.compositor.is-focus-animating .workspace-indicator,
+.compositor.is-focus-animating .meta-art {
   transition: none !important;
 }
 
@@ -908,6 +929,7 @@ body {
 .compositor.is-focus-animating .rail,
 .compositor.is-focus-animating .system-status,
 .compositor.is-focus-animating .end-line,
+.compositor.is-focus-animating .meta-art,
 .compositor.is-focus-animating .workspace:not(.is-active) {
   opacity: var(--meta-chrome, 0);
 }
