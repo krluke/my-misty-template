@@ -2,6 +2,9 @@
 
 const COMP_DESIGN_WIDTH = 1920;
 const COMP_DESIGN_HEIGHT = 1080;
+// Narrowest design width that still fits the launcher and workspace column;
+// wider/taller displays extend the design width horizontally.
+const COMP_DESIGN_MIN_WIDTH = 1440;
 const COMP_MAX_WORKSPACES = 9;
 const COMP_MAX_APPS = 2;
 const COMP_APP_TAB_COUNT = 2;

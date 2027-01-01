@@ -76,7 +76,7 @@ globalThis.__misty_on_layout = (windows, output) => {
           const placement = compVisiblePlacement(
             frame,
             closing.designRect,
-            COMP_GEO.screenRect,
+            COMP_GEO.screenRect(frame),
             outputName,
             false,
           );
@@ -100,11 +100,11 @@ globalThis.__misty_on_layout = (windows, output) => {
 
     if (compState.focusMode) {
       if (wsIndex === compState.activeWorkspace) {
-        const focusRect = COMP_GEO.focusRect(entryIndex, count);
+        const focusRect = COMP_GEO.focusRect(frame, entryIndex, count);
         const placement = compVisiblePlacement(
           frame,
           focusRect,
-          COMP_GEO.screenRect,
+          COMP_GEO.screenRect(frame),
           outputName,
           true,
         );
@@ -112,7 +112,7 @@ globalThis.__misty_on_layout = (windows, output) => {
         placements.push(placement);
       } else {
         const slot = COMP_GEO.slotForOffset(offset);
-        const parkRect = COMP_GEO.tileRect(slot, entryIndex, count);
+        const parkRect = COMP_GEO.tileRect(frame, slot, entryIndex, count);
         const hidden = compHiddenPlacement(frame, parkRect, outputName, true);
         hidden.id = win.id;
         placements.push(hidden);
@@ -125,7 +125,7 @@ globalThis.__misty_on_layout = (windows, output) => {
     // (clipped completely offscreen) so Focus can smoothly animate them from
     // the tile to the full-screen focus rectangle.
     const slot = COMP_GEO.slotForOffset(offset);
-    const rect = COMP_GEO.tileRect(slot, entryIndex, count);
+    const rect = COMP_GEO.tileRect(frame, slot, entryIndex, count);
     if (Math.abs(offset) <= 1) {
       const placement = compVisiblePlacement(
         frame,
@@ -140,7 +140,7 @@ globalThis.__misty_on_layout = (windows, output) => {
       // full-size buffer smoothly without a reflow/snap at the end.
       const focusMapped = COMP_GEO.mapRect(
         frame,
-        COMP_GEO.focusRect(entryIndex, count),
+        COMP_GEO.focusRect(frame, entryIndex, count),
       );
       placement.bufW = focusMapped.w;
       placement.bufH = focusMapped.h;

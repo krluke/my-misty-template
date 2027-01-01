@@ -26,6 +26,9 @@
   --selection-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   --workspace-duration: 420ms;
   --workspace-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  /* Design canvas: fixed 1080px height scaled to the viewport, flexible
+     width so non-16:9 displays fill the whole screen. */
+  --design-width: 1920px;
   /* MetaView middle-slot workspace geometry (16:9 panel on the right). */
   --meta-workspace-left: 1145px;
   --meta-workspace-top: 213px;
@@ -52,7 +55,18 @@
   --focus-duration: 380ms;
   --focus-ease: cubic-bezier(0.22, 0.8, 0.26, 1);
   --focus-screen-color: #171717;
-  --focus-name-size: 25.24px; /* local px; ~64px after the 2.536× zoom */
+  --focus-name-size: 25.24px; /* local px; ~64px after the focus zoom */
+  /* Recalculated from the actual display aspect by app.js fitToViewport(). */
+  --focus-scale-x: 2.5363276;
+  --focus-scale-y: 2.5352113;
+  --focus-scale-x-delta: 1.5363276;
+  --focus-scale-y-delta: 1.5352113;
+  --focus-app-left: 11.04px;
+  --focus-app-top: 6.31px;
+  --focus-app-full-w: 734.92px;
+  --focus-app-half-w: 365.1px;
+  --focus-app-h: 413.38px;
+  --focus-app-split-left: 380.87px;
 }
 
 *,
@@ -79,14 +93,15 @@ body {
 }
 
 /*
- * Fixed 1920 × 1080 (16:9) design canvas.
- * app.js supplies --scale so the whole composition fits any viewport without reflowing.
+ * 1080px-high design canvas with a width that follows the display aspect ratio.
+ * app.js supplies --scale and --design-width so the composition fills the
+ * viewport without top/bottom bars on landscape displays (down to 4:3).
  */
 .compositor {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 1920px;
+  width: var(--design-width);
   height: 1080px;
   overflow: hidden;
   contain: layout paint style;
@@ -496,11 +511,18 @@ body {
  * detail layer (dark app screens + lowercase names) fades in. On the way back
  * the placeholder screens fade out and the MetaView labels fade in again, so
  * the black workspace background stays continuous throughout.
- * Local coordinates below are inside the 757×426 workspace; at the 2.536×
- * zoom they become 28px / 16px insets, a 12px gap and 64px label text.
+ * Local coordinates below are inside the 757×426 workspace; app.js supplies
+ * the scale factors and local focus-rect metrics for the current display
+ * aspect ratio (at 16:9 they reduce to the original 2.536x zoom, 28px / 16px
+ * insets and 12px gap).
  */
 .compositor.is-focus-mode .workspace.is-focused {
-  transform: translate(-1145px, -213px) scale(2.5363276, 2.5352113);
+  transform:
+    translate(
+      calc(0px - var(--meta-workspace-left)),
+      calc(0px - var(--meta-workspace-top))
+    )
+    scale(var(--focus-scale-x), var(--focus-scale-y));
 }
 
 .workspace.is-focused {
@@ -606,10 +628,10 @@ body {
 /* Absolute layout lets app screens shrink / expand smoothly inside focus. */
 .focus-layer .app-screen {
   position: absolute;
-  left: 11.04px;
-  top: 6.31px;
-  width: 734.92px;
-  height: 413.38px;
+  left: var(--focus-app-left);
+  top: var(--focus-app-top);
+  width: var(--focus-app-full-w);
+  height: var(--focus-app-h);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -630,17 +652,17 @@ body {
 
 /* Keep the MetaView order: first app on the right, second app on the left. */
 .focus-layer[data-count="2"] .app-screen:nth-child(1) {
-  left: 380.87px;
-  top: 6.31px;
-  width: 365.1px;
-  height: 413.38px;
+  left: var(--focus-app-split-left);
+  top: var(--focus-app-top);
+  width: var(--focus-app-half-w);
+  height: var(--focus-app-h);
 }
 
 .focus-layer[data-count="2"] .app-screen:nth-child(2) {
-  left: 11.04px;
-  top: 6.31px;
-  width: 365.1px;
-  height: 413.38px;
+  left: var(--focus-app-left);
+  top: var(--focus-app-top);
+  width: var(--focus-app-half-w);
+  height: var(--focus-app-h);
 }
 
 /*
@@ -785,6 +807,15 @@ body {
   transform: translateX(var(--selection-shift));
 }
 
+.dock__item .dock__title {
+  max-width: calc(
+    var(--meta-workspace-left) - var(--app-title-left) - var(--selection-shift) -
+      24px
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dock__title,
   .workspace,
@@ -850,12 +881,12 @@ body {
 .compositor.is-focus-animating .workspace.is-active {
   transform:
     translate(
-      calc(-1145px * var(--focus-zoom, 0)),
-      calc(-213px * var(--focus-zoom, 0))
+      calc(0px - var(--meta-workspace-left) * var(--focus-zoom, 0)),
+      calc(0px - var(--meta-workspace-top) * var(--focus-zoom, 0))
     )
     scale(
-      calc(1 + 1.5363276 * var(--focus-zoom, 0)),
-      calc(1 + 1.5352113 * var(--focus-zoom, 0))
+      calc(1 + var(--focus-scale-x-delta) * var(--focus-zoom, 0)),
+      calc(1 + var(--focus-scale-y-delta) * var(--focus-zoom, 0))
     );
 }
 

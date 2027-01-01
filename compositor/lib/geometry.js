@@ -1,25 +1,27 @@
-// Design-space geometry (1920x1080) and conversion to output-local logical px.
+// Design-space geometry and conversion to output-local logical px.
+//
+// The vertical design height is fixed at 1080px and scaled to fill the output
+// height. The design width flexibly follows the output aspect ratio (minimum
+// 1440px, i.e. 4:3) so non-16:9 displays keep their vertical composition while
+// the workspace column stays anchored to the right edge. At 16:9 this reduces
+// to the original 1920x1080 layout.
 
 const COMP_GEO = (() => {
-  const panel = { x: 1145, y: 213, w: 757, h: 426 };
+  const designHeight = COMP_DESIGN_HEIGHT; // 1080
+  const minDesignWidth = COMP_DESIGN_MIN_WIDTH; // 1440
+  const panelWidth = 757;
+  const panelHeight = 426;
+  const panelTop = 213;
+  const panelRightMargin = 18;
   const tileGap = 20;
-  const splitGap = 6;
-  const layoutW = panel.w - tileGap * 2; // 717
+  const layoutW = panelWidth - tileGap * 2; // 717
   const layoutH = (layoutW * 9) / 16; // 403.3125
-  const tileLayout = {
-    x: panel.x + tileGap,
-    y: panel.y + (panel.h - layoutH) / 2,
-    w: layoutW,
-    h: layoutH,
-  };
+  const splitGap = 6;
   const splitW = (layoutW - splitGap) / 2; // 355.5
-  const screenRect = { x: 0, y: 0, w: COMP_DESIGN_WIDTH, h: COMP_DESIGN_HEIGHT };
+  const focusMarginX = 28;
+  const focusMarginY = 16;
+  const focusGap = 12;
   const hiddenClip = { x: -10000, y: -10000, w: 1, h: 1 };
-  const focusRects = {
-    full: { x: 28, y: 16, w: 1864, h: 1048 },
-    right: { x: 966, y: 16, w: 926, h: 1048 },
-    left: { x: 28, y: 16, w: 926, h: 1048 },
-  };
   const slotDeltas = {
     middle: { x: 0, y: 0 },
     top: { x: -2, y: -434 },
@@ -30,14 +32,17 @@ const COMP_GEO = (() => {
 
   function frame(output) {
     const ow = Math.max(1, Number(output && output.w) || COMP_DESIGN_WIDTH);
-    const oh = Math.max(1, Number(output && output.h) || COMP_DESIGN_HEIGHT);
-    const scale = Math.min(ow / COMP_DESIGN_WIDTH, oh / COMP_DESIGN_HEIGHT);
+    const oh = Math.max(1, Number(output && output.h) || designHeight);
+    const scale = Math.min(oh / designHeight, ow / minDesignWidth);
+    const designW = ow / scale;
     return {
       ow,
       oh,
       scale,
-      ox: (ow - COMP_DESIGN_WIDTH * scale) / 2,
-      oy: (oh - COMP_DESIGN_HEIGHT * scale) / 2,
+      ox: (ow - designW * scale) / 2,
+      oy: (oh - designHeight * scale) / 2,
+      designW,
+      designH: designHeight,
     };
   }
 
@@ -66,8 +71,28 @@ const COMP_GEO = (() => {
     return { x: rect.x + d.x, y: rect.y + d.y, w: rect.w, h: rect.h };
   }
 
-  function tileRect(slot, index, count) {
-    const layout = shiftRect(tileLayout, slot);
+  function panelFor(f) {
+    const designW = f && Number.isFinite(f.designW) ? f.designW : COMP_DESIGN_WIDTH;
+    return {
+      x: designW - panelRightMargin - panelWidth,
+      y: panelTop,
+      w: panelWidth,
+      h: panelHeight,
+    };
+  }
+
+  function tileLayoutFor(f) {
+    const panel = panelFor(f);
+    return {
+      x: panel.x + tileGap,
+      y: panel.y + (panelHeight - layoutH) / 2,
+      w: layoutW,
+      h: layoutH,
+    };
+  }
+
+  function tileRect(f, slot, index, count) {
+    const layout = shiftRect(tileLayoutFor(f), slot);
     if (count < 2) {
       return layout;
     }
@@ -77,28 +102,46 @@ const COMP_GEO = (() => {
     return { x, y: layout.y, w, h: layout.h };
   }
 
-  function tileClip(slot) {
-    return shiftRect(tileLayout, slot);
+  function tileClip(f, slot) {
+    return shiftRect(tileLayoutFor(f), slot);
   }
 
-  function focusRect(index, count) {
-    if (count < 2) return focusRects.full;
-    return index === 0 ? focusRects.right : focusRects.left;
+  function focusRect(f, index, count) {
+    const designW = f && Number.isFinite(f.designW) ? f.designW : COMP_DESIGN_WIDTH;
+    const h = designHeight - focusMarginY * 2;
+    const totalW = designW - focusMarginX * 2;
+    if (count < 2) {
+      return { x: focusMarginX, y: focusMarginY, w: totalW, h };
+    }
+    const halfW = (totalW - focusGap) / 2;
+    return index === 0
+      ? {
+          x: focusMarginX + halfW + focusGap,
+          y: focusMarginY,
+          w: halfW,
+          h,
+        }
+      : { x: focusMarginX, y: focusMarginY, w: halfW, h };
   }
 
-  function panelRect(slot) {
-    return shiftRect(panel, slot);
+  function screenRect(f) {
+    const designW = f && Number.isFinite(f.designW) ? f.designW : COMP_DESIGN_WIDTH;
+    return { x: 0, y: 0, w: designW, h: designHeight };
+  }
+
+  function panelRect(f, slot) {
+    return shiftRect(panelFor(f), slot);
   }
 
   return {
-    panel,
-    tileLayout,
-    tileGap,
+    panel: { x: 1145, y: panelTop, w: panelWidth, h: panelHeight },
+    tileLayout: { x: 1165, y: 224.34375, w: layoutW, h: layoutH },
+    panelFor,
+    tileLayoutFor,
     splitGap,
     splitW,
     screenRect,
     hiddenClip,
-    focusRects,
     slotDeltas,
     slotForOffset,
     frame,

@@ -28,6 +28,11 @@ const clockDate = document.querySelector(".clock__date");
 
 const MAX_WORKSPACES = 9;
 const WORKSPACE_SLOT_STEP = 434;
+const MIN_DESIGN_WIDTH = 1440;
+const DESIGN_HEIGHT = 1080;
+const WORKSPACE_PANEL_WIDTH = 757;
+const WORKSPACE_PANEL_HEIGHT = 426;
+const WORKSPACE_COLUMN_OFFSET = 775; // panel width + 18px right margin
 const WEEKDAYS = [
   "SUNDAY",
   "MONDAY",
@@ -40,8 +45,39 @@ const WEEKDAYS = [
 const pad = (value) => String(value).padStart(2, "0");
 
 function fitToViewport() {
-  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  const vw = Math.max(1, window.innerWidth || 1920);
+  const vh = Math.max(1, window.innerHeight || 1080);
+  // Fill the display height; let the design width follow the aspect ratio
+  // (down to 4:3, where a width-fit scale is used instead).
+  const scale = Math.min(vh / DESIGN_HEIGHT, vw / MIN_DESIGN_WIDTH);
+  const designW = vw / scale;
+  const workspaceLeft = designW - WORKSPACE_COLUMN_OFFSET;
   root.style.setProperty("--scale", String(scale));
+  root.style.setProperty("--design-width", `${designW}px`);
+  root.style.setProperty("--meta-workspace-left", `${workspaceLeft}px`);
+  // Keep the launcher titles clear of the workspace column on narrow aspects.
+  const titleLeft = Math.max(64, Math.min(200, workspaceLeft - 590));
+  root.style.setProperty("--app-title-left", `${titleLeft}px`);
+
+  const scaleX = designW / WORKSPACE_PANEL_WIDTH;
+  const scaleY = DESIGN_HEIGHT / WORKSPACE_PANEL_HEIGHT;
+  const halfFocusW = (designW - 68) / 2;
+  root.style.setProperty("--focus-scale-x", String(scaleX));
+  root.style.setProperty("--focus-scale-y", String(scaleY));
+  root.style.setProperty("--focus-scale-x-delta", String(scaleX - 1));
+  root.style.setProperty("--focus-scale-y-delta", String(scaleY - 1));
+  root.style.setProperty("--focus-app-left", `${28 / scaleX}px`);
+  root.style.setProperty("--focus-app-top", `${16 / scaleY}px`);
+  root.style.setProperty(
+    "--focus-app-full-w",
+    `${(designW - 56) / scaleX}px`,
+  );
+  root.style.setProperty("--focus-app-half-w", `${halfFocusW / scaleX}px`);
+  root.style.setProperty("--focus-app-h", `${1048 / scaleY}px`);
+  root.style.setProperty(
+    "--focus-app-split-left",
+    `${(28 + halfFocusW + 12) / scaleX}px`,
+  );
 }
 fitToViewport();
 window.addEventListener("resize", fitToViewport, { passive: true });

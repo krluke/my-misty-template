@@ -315,6 +315,15 @@ function compOnWindowFocused(ev) {
   }
 }
 
+function compCurrentDesignFrame() {
+  if (typeof Misty.outputs === "function") {
+    const outs = Misty.outputs() || [];
+    const active = outs.find((out) => out && out.active) || outs[0];
+    if (active) return COMP_GEO.frame(active);
+  }
+  return COMP_GEO.frame(null);
+}
+
 function compRemoveLastApp() {
   const ws = compState.workspaces[compState.activeWorkspace];
   if (!ws || ws.apps.length === 0) return false;
@@ -346,12 +355,13 @@ function compRemoveLastApp() {
     const offset = wsIndex - compState.activeWorkspace;
     let designRect;
     let screenClip = false;
+    const frame = compCurrentDesignFrame();
     if (compState.focusMode && wsIndex === compState.activeWorkspace) {
-      designRect = COMP_GEO.focusRect(entryIndex, oldCount);
+      designRect = COMP_GEO.focusRect(frame, entryIndex, oldCount);
       screenClip = true;
     } else {
       const slot = COMP_GEO.slotForOffset(offset);
-      designRect = COMP_GEO.tileRect(slot, entryIndex, oldCount);
+      designRect = COMP_GEO.tileRect(frame, slot, entryIndex, oldCount);
       screenClip = compState.fullClipMotion;
     }
     compState.closingWindows[entry.windowId] = {

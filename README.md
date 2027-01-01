@@ -29,7 +29,7 @@ webdesk-host
 | `compositor/config.js` | Template エントリ。状態・入力・実ウィンドウ配置の初期化 |
 | `compositor/lib/constants.js` | アプリ定義・イベントキーコード・時間定数 |
 | `compositor/lib/state.js` | 9 ワークスペース・ランチャー・フォーカス状態 |
-| `compositor/lib/geometry.js` | 1920×1080 デザイン座標から出力座標への変換 |
+| `compositor/lib/geometry.js` | 高さ1080・画面比率追従デザイン座標から出力座標への変換 |
 | `compositor/lib/layout.js` | `__misty_on_layout`（MetaView / Focus 配置） |
 | `compositor/lib/transitions.js` | `__misty_on_transition`（スライド・ズーム・close） |
 | `compositor/lib/input.js` | `__misty_on_input`（キーボード操作） |
@@ -175,8 +175,8 @@ http://localhost:5173/Compositor/
 | ファイル | 内容 |
 | --- | --- |
 | `index.html` | 画面のマークアップ（時計・縦罫線・ランチャー行） |
-| `styles.css` | 1920×1080 のデザインキャンバス、タイポグラフィ、選択アニメーション |
-| `app.js` | 16:9 を保った拡大縮小、時計の自動更新、矢印キーによる選択移動、ワークスペースの切り替え、ワークスペース内へのアプリ追加・削除、`Alt+O` のフォーカス切り替え、システムステータスの塗り表示 |
+| `styles.css` | 高さ1080・画面比率追従のデザインキャンバス、タイポグラフィ、選択アニメーション |
+| `app.js` | 画面比率に追従した拡大縮小、時計の自動更新、矢印キーによる選択移動、ワークスペースの切り替え、ワークスペース内へのアプリ追加・削除、`Alt+O` のフォーカス切り替え、システムステータスの塗り表示 |
 | `assets/fonts/archivo-latin-var.woff2` | Web 配信用の Archivo 可変フォント（SIL OFL 1.1） |
 | `assets/fonts/archivo-black-latin.woff2` | `Sound` / `Battery` 用の Archivo Black（静的フォント、SIL OFL 1.1） |
 | `assets/fonts/OFL.txt` | フォントライセンス |
@@ -188,7 +188,7 @@ http://localhost:5173/Compositor/
 - `EMPTY` 行は削除し、`TERMINAL → FIREFOX → YAZI → OTHERS` の4行構成にしています。初期選択は `TERMINAL`、TERMINAL の画面表記は `Super+Enter`（アクティブなワークスペースへの追加は `Alt+Enter`）です。行位置は4行配置に詰めています。
 - ページ読み込み時に `seedInitialWorkspaces()` でアプリ未追加の空白ワークスペースを9つ生成し、1〜9の番号を付けます。初期アクティブはワークスペース1（`activeWorkspaceIndex = 0`）です。
 - 空白ワークスペースは `data-app="empty"`、レイアウトの `data-count="0"` で開始し、タイルを持ちません。後からアプリを追加すると通常のタイル配置になります。
-- デザイン座標は 1920×1080 固定。`--scale` で全体を拡大縮小するため、16:9 のどの解像度でも同じ見た目になります（16:9 以外では上下または左右に白い余白が入ります）。
+- デザイン座標は高さ 1080px 固定で、幅は画面比率に追従します（最小 1440px = 4:3）。`--scale` は高さに合わせて拡大縮小し、縦方向の配置は 16:9 のまま、横方向は右端のワークスペース列を基準に左側のランチャー領域が伸縮します。16:9 では従来どおり 1920×1080 の配置になり、16:10 / 3:2 / 4:3 などの縦長比率でも上下に白い余白を出さず表示できます。4:3 より狭い比率では横幅に合わせた拡大縮小にフォールバックします。
 - タイポグラフィは時計・ランチャー・ワークスペース番号などの本文が Archivo 可変フォントの weight 900 ベース、右上ステータスの `Sound` / `Battery` は **Archivo Black**（静的フォント、weight 400）です。GIMP の XCF メタデータでフォント（Archivo Black）と各サイズ（82 / 47 / 50 / 35 / 90 / 30px）を確認し、参考画像に合わせて位置とウェイトを微調整しています。
 - 左上の時計・縦罫線・ランチャー・ワークスペースの位置は `compositor-data.png` をベースに調整しています（時刻・曜日・日付・縦書きの年の相対位置は参考画像どおりに保ちつつ、左群・右群ともに参考画像より14px左へ移動し、画面左右の端との余白をどちらも18pxに揃えています。縦罫線は x=28px・幅24px・高さ830px、ワークスペースは左 1145px・右端 1902px）。ワークスペース同士のギャップは参考画像の7px/11pxから **8px 均一** に変更しています。
 - ランチャーのアプリ名は、**非選択時（通常時）の先頭（インクの左端）がすべて x=370px に揃う**ように各タイトルの `left` を個別に調整しています（グリフごとの左側余白を補正）。選択中のタイトルだけがそこから 40px 右へスライドします。
@@ -200,7 +200,7 @@ http://localhost:5173/Compositor/
   - 領域の色・文字色・余白・文字サイズは `styles.css` の `--tile-color`（現在 `transparent`）/ `--tile-name-color`（現在 `#ffffff`）/ `--tile-gap`（左右の余白、現在 20px）/ `--tile-split-gap`（タイル間、現在 6px）/ `--tile-name-size`（現在 56px）/ `--tile-name-inset-x` / `--tile-name-inset-y` で調整できます。
   - アプリ追加時のスライド時間は `--app-add-duration`（現在 380ms）と `--app-add-ease` で調整できます。
 - `compositor3.png` の3枚表示は、3枚以上のワークスペースがある状態で `Alt+↑` により前後の隣接ワークスペースが同時に見える位置へ切り替えたときの表示に対応しています。
-- フォーカスビューは、アクティブな `.workspace` 自身を `scale(2.536×, 2.535×)` で全画面へ拡大し、その内部で `.workspace__layout` / `.workspace__number`（MetaView 表示）と `.focus-layer`（詳細プレースホルダー）をクロスフェードさせています。`.focus-layer` の中は `.app-screen`（背景色 `--focus-screen-color`）と `.app-screen__name` で、本物のアプリ画面を実装する際はこの中身を差し替える想定です。
+- フォーカスビューは、アクティブな `.workspace` 自身を画面比率に応じた `--focus-scale-x` / `--focus-scale-y` で全画面へ拡大し、その内部で `.workspace__layout` / `.workspace__number`（MetaView 表示）と `.focus-layer`（詳細プレースホルダー）をクロスフェードさせています。`.focus-layer` の中は `.app-screen`（背景色 `--focus-screen-color`）と `.app-screen__name` で、本物のアプリ画面を実装する際はこの中身を差し替える想定です。フォーカスのズーム・フェードは `requestAnimationFrame` で進捗を更新する JS 駆動にしてあり、CSS transition 終了時に WebKit の合成レイヤーが一瞬古い状態を表示する問題を避けています。
   - `.focus-layer` 内の `.app-screen` は絶対配置＋CSSトランジションで、フォーカス中のアプリ追加・削除にも対応しています。フォーカス中のワークスペース切り替えは Focus → Focus の移動として扱い、`.compositor.is-focus-switching` 中はトランジションを止めて `.workspace__layout` / `.workspace__number` を強制非表示、`.focus-layer` を即時表示にします。これにより MetaView の大きなアプリ文字が一瞬表示されることを防ぎ、最初から詳細表示の状態で切り替わります。
   - 時間・イージング・色・文字サイズは `--focus-duration` / `--focus-ease` / `--focus-screen-color` / `--focus-name-size` で調整できます（`--focus-name-size` は 757×426 のワークスペース内でのローカル px。全画面時は約 2.536 倍の 64px になります）。
 - フォーカス中の番号は `.compositor.is-focus-mode .workspace.is-focused .workspace__number` で `opacity: 0; transition: none;` を適用し、フォーカス開始時に即時非表示にしています（戻るときは通常のフェードイン）。番号の代わりに `.workspace-indicator`（右端 x≈1906.5px、9個のドット：直径18px・間隔20px、上下の白線）を表示します。インジケーターのドットはワークスペース切り替えに合わせて塗りつぶし位置が移動します。
