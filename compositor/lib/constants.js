@@ -19,6 +19,7 @@ const COMP_DURATIONS = {
   workspace: 420,
   focus: 380,
   focusSwitch: 420,
+  focusSwitchRapid: 280,
   close: 180,
   launcher: 280,
 };

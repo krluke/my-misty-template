@@ -337,6 +337,8 @@ function compOnWindowFocused(ev) {
   }
 }
 
+let compLastFocusSwitchAt = 0;
+
 function compCurrentDesignFrame() {
   if (typeof Misty.outputs === "function") {
     const outs = Misty.outputs() || [];
@@ -540,7 +542,13 @@ function compSwitchWorkspace(nextIndex, instant) {
     compState.fullClipMotion = false;
     const last = compLastWindowEntry(nextIndex);
     compState.focusedWindowId = last ? last.windowId : null;
-    const duration = COMP_DURATIONS.focusSwitch;
+    const now = Date.now();
+    const rapid =
+      prevSwitch !== null || now - compLastFocusSwitchAt < 180;
+    compLastFocusSwitchAt = now;
+    const duration = rapid
+      ? COMP_DURATIONS.focusSwitchRapid
+      : COMP_DURATIONS.focusSwitch;
     compNewMotion("focus-switch", duration, false);
     const token = compState.motion.id;
     compState.focusSwitch = {

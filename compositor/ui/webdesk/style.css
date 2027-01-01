@@ -884,6 +884,21 @@ body {
   transition-duration: 110ms;
 }
 
+/* MetaView workspace movement uses compositor transitions; rapid input uses a
+   shorter duration and the JS snap class cancels the last fraction just before
+   the transition ends to avoid WebKitGTK stale-layer flicker at completion. */
+.compositor.is-workspace-snap .workspace,
+.compositor.is-workspace-snap .system-status,
+.compositor.is-workspace-snap .end-line {
+  transition: none !important;
+}
+
+.compositor.is-workspace-rapid .workspace,
+.compositor.is-workspace-rapid .system-status,
+.compositor.is-workspace-rapid .end-line {
+  transition-duration: 280ms, 220ms;
+}
+
 /* JS-driven Focus transition (see app.js). CSS transitions on the zoom/fade
    properties are disabled while this class is present; each animation frame
    updates the custom properties below. Letting WebKit's compositor transitions

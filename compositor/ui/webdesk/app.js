@@ -424,6 +424,51 @@ function startFocusAnim(entering) {
   };
   focusAnim.raf = requestAnimationFrame(step);
 }
+const META_WORKSPACE_DURATION = 420;
+const META_WORKSPACE_RAPID_DURATION = 280;
+const META_WORKSPACE_RAPID_WINDOW = 180;
+const META_WORKSPACE_SNAP_LEAD = 30;
+let lastMetaWorkspaceChangeAt = -Infinity;
+let metaWorkspaceSnapTimer = 0;
+
+function clearMetaWorkspaceMovement() {
+  if (metaWorkspaceSnapTimer) {
+    clearTimeout(metaWorkspaceSnapTimer);
+    metaWorkspaceSnapTimer = 0;
+  }
+  compositor.classList.remove("is-workspace-snap", "is-workspace-rapid");
+}
+
+function scheduleMetaWorkspaceSnap(duration) {
+  if (metaWorkspaceSnapTimer) clearTimeout(metaWorkspaceSnapTimer);
+  if (reducedMotionQuery && reducedMotionQuery.matches) {
+    compositor.classList.add("is-workspace-snap");
+    metaWorkspaceSnapTimer = 0;
+    return;
+  }
+  const delay = Math.max(40, duration - META_WORKSPACE_SNAP_LEAD);
+  metaWorkspaceSnapTimer = window.setTimeout(() => {
+    metaWorkspaceSnapTimer = 0;
+    if (focusModeActive()) return;
+    // Freeze the finished transition just before its natural end so WebKit
+    // never presents a stale compositor layer at transition completion.
+    compositor.classList.add("is-workspace-snap");
+  }, delay);
+}
+
+function focusModeActive() {
+  return compositor.classList.contains("is-focus-mode");
+}
+
+function beginMetaWorkspaceMove(rapid) {
+  if (metaWorkspaceSnapTimer) {
+    clearTimeout(metaWorkspaceSnapTimer);
+    metaWorkspaceSnapTimer = 0;
+  }
+  compositor.classList.remove("is-workspace-snap");
+  compositor.classList.toggle("is-workspace-rapid", rapid);
+}
+
 let lastIndicatorActive = -1;
 let lastSystemSlot = null;
 let lastEndLineSlot = null;
@@ -615,6 +660,18 @@ function renderState(state) {
     });
   }
   const activeChanged = active !== lastActiveWorkspace;
+  const metaWorkspaceChange = !wasFirstRender && activeChanged && !focusMode;
+  if (wasFirstRender || focusMode) {
+    clearMetaWorkspaceMovement();
+  } else if (metaWorkspaceChange) {
+    const now = performance.now();
+    const rapid = now - lastMetaWorkspaceChangeAt < META_WORKSPACE_RAPID_WINDOW;
+    lastMetaWorkspaceChangeAt = now;
+    beginMetaWorkspaceMove(rapid);
+    scheduleMetaWorkspaceSnap(
+      rapid ? META_WORKSPACE_RAPID_DURATION : META_WORKSPACE_DURATION,
+    );
+  }
   const workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
   const animateNew =
     !firstRender && isNewMotion && motion.kind === "app-add";
@@ -733,6 +790,10 @@ function renderState(state) {
       }
     }
     lastActiveWorkspace = active;
+  }
+
+  if (metaWorkspaceChange && reducedMotionQuery && reducedMotionQuery.matches) {
+    compositor.classList.add("is-workspace-snap");
   }
 
   if (lastSelectedLauncher !== selected) {
