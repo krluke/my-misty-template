@@ -37,7 +37,7 @@
   /* Left vertical rule and the top-right status bar share this width. */
   --rail-width: 24px;
   --rail-circle-gap: 12px;
-  --rail-circle-size: var(--tile-name-size);
+  --rail-circle-size: 48px;
   --rail-circle-stroke: 4px;
   --app-row-step: 85.5px;
   --app-title-left: 200px;
