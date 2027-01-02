@@ -462,7 +462,14 @@ function compEnterFocus() {
   compNewMotion("focus-enter", COMP_DURATIONS.focus, false);
   compScheduleSettle(COMP_DURATIONS.focus, { fullClip: true });
   compPublishState();
-  Misty.relayout();
+  // Give WebKit a moment to paint the first zoomed workspace frame before the
+  // real window starts transitioning; otherwise the window briefly outruns
+  // the black workspace background.
+  const enterMotionId = compState.motion.id;
+  Misty.sleep(35).then(() => {
+    if (!compState.focusMode || compState.motion.id !== enterMotionId) return;
+    Misty.relayout();
+  });
   if (last) Misty.focus(last.windowId);
   else Misty.blur();
 }

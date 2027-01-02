@@ -289,6 +289,11 @@ let lastFocusMode = null;
 const FOCUS_ZOOM_EASE = [0.22, 0.8, 0.26, 1];
 const FOCUS_CHROME_EASE = [0.25, 0.1, 0.25, 1];
 const FOCUS_ZOOM_ENTER_DURATION = 320;
+// When the active workspace has a real app, the compositor also animates the
+// app window. WebKit commits the workspace background frames more slowly
+// while that rendering is running, so finish the background zoom earlier and
+// lead each pending frame enough to stay ahead of the window animation.
+const FOCUS_ZOOM_APP_ENTER_DURATION = 160;
 const FOCUS_CONTENT_DURATION = 380;
 const FOCUS_CHROME_DURATION = 220;
 const focusAnim = {
@@ -377,21 +382,45 @@ function startFocusAnim(entering, motion) {
     clearFocusAnimState();
     return;
   }
-  // The compositor starts the real-window transition immediately when the
+  const activeIndex = Math.max(
+    0,
+    Math.min(
+      MAX_WORKSPACES - 1,
+      Number(latestState && latestState.activeWorkspace) || 0,
+    ),
+  );
+  const activeWorkspace =
+    latestState && Array.isArray(latestState.workspaces)
+      ? latestState.workspaces[activeIndex]
+      : null;
+  const hasApps = !!(
+    activeWorkspace &&
+    Array.isArray(activeWorkspace.apps) &&
+    activeWorkspace.apps.length > 0
+  );
+  const focusEnter =
+    entering && motion && motion.kind === "focus-enter";
+  const appZoom = focusEnter && hasApps;
+  focusAnim.zoomDuration = entering
+    ? appZoom
+      ? FOCUS_ZOOM_APP_ENTER_DURATION
+      : FOCUS_ZOOM_ENTER_DURATION
+    : 420;
+
+  // The compositor starts the real-window transition shortly after the
   // template state is published, while WebKit receives the state, schedules
   // rAF, paints, and commits the background layer a frame or two later.
-  // Catch the background zoom up to the compositor timeline and finish it
-  // slightly ahead of the 380ms window transition so the black workspace
-  // never arrives after the apps.
+  // Catch the background zoom up to the compositor timeline so the black
+  // workspace never arrives after the app window.
   let elapsedAdvance = 0;
-  if (entering && motion && motion.kind === "focus-enter") {
+  if (focusEnter) {
     const startedAt = Number(motion.startedAtMs);
     if (Number.isFinite(startedAt)) {
       const wallElapsed = Date.now() - startedAt;
       if (wallElapsed > 0) {
         elapsedAdvance = Math.min(
           wallElapsed + 16,
-          FOCUS_ZOOM_ENTER_DURATION,
+          focusAnim.zoomDuration,
         );
       }
     }
@@ -403,7 +432,6 @@ function startFocusAnim(entering, motion) {
   focusAnim.zoomTarget = entering ? 1 : 0;
   focusAnim.contentTarget = entering ? 1 : 0;
   focusAnim.chromeTarget = entering ? 0 : 1;
-  focusAnim.zoomDuration = entering ? FOCUS_ZOOM_ENTER_DURATION : 420;
   focusAnim.zoom = prev.zoom;
   focusAnim.content = prev.content;
   focusAnim.chrome = prev.chrome;
@@ -411,9 +439,22 @@ function startFocusAnim(entering, motion) {
   compositor.classList.add("is-focus-animating");
   compositor.classList.toggle("is-focus-exiting", !entering);
   applyFocusAnimVars(prev.zoom, prev.content, prev.chrome);
+  let prevStepAt = 0;
+  let frameLead = 0;
   const step = (now) => {
     if (!focusAnim.active) return;
-    const elapsed = Math.max(0, now - focusAnim.start);
+    const dt = prevStepAt > 0 ? now - prevStepAt : 0;
+    prevStepAt = now;
+    if (appZoom && dt > 0 && dt < 300) {
+      // While the app window animates, WebKit often presents only sparse
+      // background frames. Lead the next commit by roughly one to two
+      // measured frame intervals so the presented zoom matches wall time.
+      frameLead = Math.min(
+        230,
+        Math.max(frameLead * 0.6 + dt * 0.6, dt * 2 + 16),
+      );
+    }
+    const elapsed = Math.max(0, now - focusAnim.start + frameLead);
     const zoomT = Math.min(1, elapsed / focusAnim.zoomDuration);
     const contentT = Math.min(1, elapsed / FOCUS_CONTENT_DURATION);
     const chromeT = Math.min(1, elapsed / FOCUS_CHROME_DURATION);
