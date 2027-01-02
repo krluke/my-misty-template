@@ -453,17 +453,6 @@ function compFocusWindow(direction) {
   return true;
 }
 
-function compFocusActiveWindow() {
-  if (!compState.focusMode) {
-    Misty.blur();
-    return;
-  }
-  const last = compLastWindowEntry(compState.activeWorkspace);
-  compState.focusedWindowId = last ? last.windowId : null;
-  if (last) Misty.focus(last.windowId);
-  else Misty.blur();
-}
-
 function compEnterFocus() {
   if (compState.focusMode) return;
   compState.focusMode = true;

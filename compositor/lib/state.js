@@ -230,11 +230,6 @@ function compFindEntryByUid(uid) {
   return null;
 }
 
-function compWorkspaceOfWindow(windowId) {
-  const assignment = compState.windowMap[windowId];
-  return assignment ? assignment.workspace : null;
-}
-
 function compLastWindowEntry(wsIndex) {
   const apps = compWorkspaceApps(wsIndex);
   for (let i = apps.length - 1; i >= 0; i -= 1) {

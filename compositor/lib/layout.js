@@ -1,16 +1,5 @@
 // Window layout: MetaView (active + neighbours) and Focus view.
 
-function compDesignToPlacement(frame, rect, outputName) {
-  const mapped = COMP_GEO.mapRect(frame, rect);
-  return {
-    x: mapped.x,
-    y: mapped.y,
-    w: mapped.w,
-    h: mapped.h,
-    outputName,
-  };
-}
-
 function compHiddenPlacement(frame, designRect, outputName, withPark) {
   const mapped = COMP_GEO.mapRect(frame, designRect);
   const result = {
