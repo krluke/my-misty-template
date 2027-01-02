@@ -288,6 +288,7 @@ let lastActiveWorkspace = -1;
 let lastFocusMode = null;
 const FOCUS_ZOOM_EASE = [0.22, 0.8, 0.26, 1];
 const FOCUS_CHROME_EASE = [0.25, 0.1, 0.25, 1];
+const FOCUS_ZOOM_ENTER_DURATION = 320;
 const FOCUS_CONTENT_DURATION = 380;
 const FOCUS_CHROME_DURATION = 220;
 const focusAnim = {
@@ -358,7 +359,7 @@ function stopFocusAnim() {
   clearFocusAnimState();
 }
 
-function startFocusAnim(entering) {
+function startFocusAnim(entering, motion) {
   const reduced = !!(reducedMotionQuery && reducedMotionQuery.matches);
   const prev = focusAnim.active
     ? {
@@ -376,14 +377,33 @@ function startFocusAnim(entering) {
     clearFocusAnimState();
     return;
   }
-  focusAnim.start = performance.now();
+  // The compositor starts the real-window transition immediately when the
+  // template state is published, while WebKit receives the state, schedules
+  // rAF, paints, and commits the background layer a frame or two later.
+  // Catch the background zoom up to the compositor timeline and finish it
+  // slightly ahead of the 380ms window transition so the black workspace
+  // never arrives after the apps.
+  let elapsedAdvance = 0;
+  if (entering && motion && motion.kind === "focus-enter") {
+    const startedAt = Number(motion.startedAtMs);
+    if (Number.isFinite(startedAt)) {
+      const wallElapsed = Date.now() - startedAt;
+      if (wallElapsed > 0) {
+        elapsedAdvance = Math.min(
+          wallElapsed + 16,
+          FOCUS_ZOOM_ENTER_DURATION,
+        );
+      }
+    }
+  }
+  focusAnim.start = performance.now() - elapsedAdvance;
   focusAnim.zoomFrom = prev.zoom;
   focusAnim.contentFrom = prev.content;
   focusAnim.chromeFrom = prev.chrome;
   focusAnim.zoomTarget = entering ? 1 : 0;
   focusAnim.contentTarget = entering ? 1 : 0;
   focusAnim.chromeTarget = entering ? 0 : 1;
-  focusAnim.zoomDuration = entering ? 380 : 420;
+  focusAnim.zoomDuration = entering ? FOCUS_ZOOM_ENTER_DURATION : 420;
   focusAnim.zoom = prev.zoom;
   focusAnim.content = prev.content;
   focusAnim.chrome = prev.chrome;
@@ -634,7 +654,7 @@ function renderState(state) {
     const hadFocusMode = lastFocusMode !== null;
     const entering = focusMode;
     compositor.classList.toggle("is-focus-mode", focusMode);
-    if (hadFocusMode) startFocusAnim(entering);
+    if (hadFocusMode) startFocusAnim(entering, motion);
     else stopFocusAnim();
     lastFocusMode = focusMode;
   }
