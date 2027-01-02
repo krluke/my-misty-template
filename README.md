@@ -27,6 +27,7 @@ node --check compositor/config.js compositor/lib/*.js compositor/ui/webdesk/app.
 | ファイル | 内容 |
 | --- | --- |
 | `compositor/config.js` | Template エントリ。状態・入力・ウィンドウ配置の初期化 |
+| `compositor/template.json` | Template 名・Ly ログイン画面での表示名（`displayName`）・説明 |
 | `compositor/lib/constants.js` | デフォルトお気に入り・キーコード・時間定数 |
 | `compositor/lib/state.js` | ワークスペース・ランチャー・Focus 状態、お気に入り設定の正規化 |
 | `compositor/lib/geometry.js` | 高さ1080・画面比率追従デザイン座標から出力座標への変換 |
